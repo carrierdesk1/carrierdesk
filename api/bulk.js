@@ -606,8 +606,6 @@ async function grantedFetch(q, from, to, warnings) {
   const statusFilter = !!c.fin; // only authorities that became ACTIVE in the range
   (list || []).forEach((r) => {
     if (!/^MC/i.test(String(r[c.dock] || ''))) return;
-    // 8-digit "MC" numbers (e.g. MC99140341) are temporary numbers of applications that are still PENDING, not granted authority
-    if (stripZeros(r[c.dock]).length > 7) return;
     if (c.type && /broker|forwarder/i.test(String(r[c.type] || ''))) return;
     if (c.reason && !/^granted$/i.test(String(r[c.reason] || '').trim())) { reinN++; return; }
     if (c.fin && !/^active$/i.test(String(r[c.fin] || '').trim())) return;
@@ -618,16 +616,17 @@ async function grantedFetch(q, from, to, warnings) {
     const d = stripZeros(r[c.dot]); if (!d) return;
     if (!mc[d]) mc[d] = { mc: String(r[c.dock]).toUpperCase().replace(/\s+/g, ''), date: day(r[c.date]) };
   });
-  // Old MC numbers (decades-old carriers whose status was only re-activated / refreshed) are not newly granted authority.
-  // New MC numbers are handed out in order, so keep only MCs close to the newest MC number in this list.
-  const mcNum = (d) => parseInt(String(mc[d].mc).replace(/\D/g, ''), 10) || 0;
-  const nums = Object.keys(mc).map(mcNum).filter((n) => n > 0).sort((a, b) => a - b);
-  if (nums.length) {
-    const ref = nums[Math.min(nums.length - 1, Math.floor(nums.length * 0.98))];
-    const minMc = ref - (parseInt(q.mcwin, 10) || 100000); // new MC numbers are given out in order; add &mcwin=150000 to the URL for a wider window
-    let oldN = 0;
-    Object.keys(mc).forEach((d) => { if (mcNum(d) < minMc) { delete mc[d]; oldN++; } });
-    if (oldN) warnings.push(oldN + ' purani MC (MC number ' + minMc + ' se kam, sirf status refresh / reinstated) hata di gayi.');
+  // Optional: &mcwin=100000 keeps only 7-digit MCs close to the newest 7-digit MC. Off by default: since Motus (May 2026) new MC numbers are random 8-digit numbers.
+  const win = parseInt(q.mcwin, 10) || 0;
+  if (win) {
+    const n7 = (d) => { const s = String(mc[d].mc).replace(/\D/g, ''); return s.length <= 7 ? parseInt(s, 10) || 0 : 0; };
+    const nums = Object.keys(mc).map(n7).filter((n) => n > 0).sort((a, b) => a - b);
+    if (nums.length) {
+      const minMc = nums[Math.min(nums.length - 1, Math.floor(nums.length * 0.98))] - win;
+      let oldN = 0;
+      Object.keys(mc).forEach((d) => { const n = n7(d); if (n && n < minMc) { delete mc[d]; oldN++; } });
+      if (oldN) warnings.push(oldN + ' purani 7-digit MC hata di gayi.');
+    }
   }
   let dots = Object.keys(mc).slice(0, 3000);
 
@@ -871,12 +870,12 @@ module.exports = async (req, res) => {
             const l = au1.map[stripZeros(x.dot)] || [];
             const d = l.find((r) => /^MC/i.test(String(r.docket_number || '')));
             if (d) x.mc = String(d.docket_number).toUpperCase();
-            else if (x._d1 && x._d1.length <= 7) x.mc = 'MC' + x._d1;
+            else if (x._d1) x.mc = 'MC' + x._d1;
           });
           rows = rows.filter((x) => x.mc);
           total = null;
         } else {
-          rows.forEach((x) => { if (!x.mc && x._d1 && x._d1.length <= 7) x.mc = 'MC' + x._d1; });
+          rows.forEach((x) => { if (!x.mc && x._d1) x.mc = 'MC' + x._d1; });
           warnings.push('MC numbers of new carriers could not be loaded right now, so carriers without MC are shown. Press Fetch again in a minute.');
         }
       }
