@@ -500,13 +500,13 @@ async function ahKeys() {
 }
 function ahCols(keys) {
   const one = (re) => (keys.find((x) => re.test(x.k)) || {});
-  const date = keys.find((x) => /orig.*served.*date/i.test(x.k)) || keys.find((x) => /orig.*date/i.test(x.k)) || keys.find((x) => /grant.*date/i.test(x.k)) || {};
+  const date = keys.find((x) => /status.*change.*date/i.test(x.k)) || keys.find((x) => /orig.*served.*date/i.test(x.k)) || keys.find((x) => /orig.*date/i.test(x.k)) || keys.find((x) => /grant.*date/i.test(x.k)) || {};
   return {
     dot: one(/^(usdot|us_dot|dot)(_number)?$/i).k || '',
     dock: one(/^docket(_number)?$/i).k || '',
     date: date.k || '', dateType: date.t || '',
     type: (keys.find((x) => /(auth|license).*type|^type/i.test(x.k)) || {}).k || '',
-    fin: (keys.find((x) => /final/i.test(x.k) && !/date/i.test(x.k)) || {}).k || ''
+    fin: (keys.find((x) => /^op_auth_status$/i.test(x.k)) || keys.find((x) => /status/i.test(x.k) && !/date/i.test(x.k)) || keys.find((x) => /final/i.test(x.k) && !/date/i.test(x.k)) || {}).k || ''
   };
 }
 async function grantedFetch(q, from, to, warnings) {
@@ -534,10 +534,14 @@ async function grantedFetch(q, from, to, warnings) {
   }
   if (capped) warnings.push('Date range is very large, only the newest ' + list.length + ' authority records were checked. Use a shorter range (7 days) to see everything.');
   const mc = {};
+  const statusFilter = !!c.fin && (list || []).some((r) => /active/i.test(String(r[c.fin] || '')));
   (list || []).forEach((r) => {
     if (!/^MC/i.test(String(r[c.dock] || ''))) return;
     if (c.type && /broker|forwarder/i.test(String(r[c.type] || ''))) return;
-    if (c.fin && /revok|cancel|terminat|dismiss|withdraw|expire|inactive/i.test(String(r[c.fin] || ''))) return;
+    if (c.fin && statusFilter) {
+      const sv = String(r[c.fin] || '');
+      if (/inactive|revok|cancel|terminat|dismiss|withdraw|expire|pend/i.test(sv) || !/active|grant/i.test(sv)) return; // keep only rows where the authority became ACTIVE
+    }
     const d = stripZeros(r[c.dot]); if (!d) return;
     if (!mc[d]) mc[d] = { mc: String(r[c.dock]).toUpperCase().replace(/\s+/g, ''), date: day(r[c.date]) };
   });
