@@ -571,6 +571,7 @@ function ahCols(keys) {
     dock: one(/^docket(_number)?$/i).k || '',
     date: date.k || '', dateType: date.t || '',
     type: (keys.find((x) => /(auth|license).*type|^type/i.test(x.k)) || {}).k || '',
+    reason: (keys.find((x) => /^reason$/i.test(x.k)) || {}).k || '',
     fin: (keys.find((x) => /^op_auth_status$/i.test(x.k)) || keys.find((x) => /status/i.test(x.k) && !/date/i.test(x.k)) || keys.find((x) => /final/i.test(x.k) && !/date/i.test(x.k)) || {}).k || ''
   };
 }
@@ -580,7 +581,7 @@ async function grantedFetch(q, from, to, warnings) {
   if (!c.dot || !c.dock || !c.date) throw new Error('Authority history columns not found. Open /api/bulk?debug=granted and send me the result.');
   const fmt = (iso) => (c.dateType === 'text' ? iso.replace(/-/g, '') : iso + 'T00:00:00');
   const where = c.date + " >= '" + fmt(from) + "' AND " + c.date + " < '" + fmt(nextDay(to)) + "'";
-  const select = [c.dot, c.dock, c.date, c.type, c.fin].filter(Boolean).join(',');
+  const select = [c.dot, c.dock, c.date, c.type, c.fin, c.reason].filter(Boolean).join(',');
   // Only MC dockets, newest first, up to 3 pages of 5000 (a 7-day range is far below that)
   const mcWhere = where + ' AND ' + c.dock + " like 'MC%'";
   const list = [];
@@ -599,12 +600,14 @@ async function grantedFetch(q, from, to, warnings) {
   }
   if (capped) warnings.push('Date range is very large, only the newest ' + list.length + ' authority records were checked. Use a shorter range (7 days) to see everything.');
   const mc = {};
+  let reinN = 0;
   const statusFilter = !!c.fin; // only authorities that became ACTIVE in the range
   (list || []).forEach((r) => {
     if (!/^MC/i.test(String(r[c.dock] || ''))) return;
     // 8-digit "MC" numbers (e.g. MC99140341) are temporary numbers of applications that are still PENDING, not granted authority
     if (stripZeros(r[c.dock]).length > 7) return;
     if (c.type && /broker|forwarder/i.test(String(r[c.type] || ''))) return;
+    if (c.reason && /reinstat|restor|rescind|lift|withdraw|correct/i.test(String(r[c.reason] || ''))) { reinN++; return; }
     if (c.fin && statusFilter) {
       const sv = String(r[c.fin] || '');
       if (/inactive|revok|cancel|terminat|dismiss|withdraw|expire|pend/i.test(sv) || !/active|grant/i.test(sv)) return; // keep only rows where the authority became ACTIVE
@@ -612,13 +615,14 @@ async function grantedFetch(q, from, to, warnings) {
     const d = stripZeros(r[c.dot]); if (!d) return;
     if (!mc[d]) mc[d] = { mc: String(r[c.dock]).toUpperCase().replace(/\s+/g, ''), date: day(r[c.date]) };
   });
+  if (reinN) warnings.push(reinN + ' reinstated/restored authority record(s) (reason column) hata diye gaye.');
   // Old MC numbers (decades-old carriers whose status was only re-activated / refreshed) are not newly granted authority.
   // New MC numbers are handed out in order, so keep only MCs close to the newest MC number in this list.
   const mcNum = (d) => parseInt(String(mc[d].mc).replace(/\D/g, ''), 10) || 0;
   const nums = Object.keys(mc).map(mcNum).filter((n) => n > 0).sort((a, b) => a - b);
   if (nums.length) {
     const ref = nums[Math.min(nums.length - 1, Math.floor(nums.length * 0.98))];
-    const minMc = ref - 150000;
+    const minMc = ref - (parseInt(q.mcwin, 10) || 60000); // new MC numbers are given out in order; add &mcwin=150000 to the URL for a wider window
     let oldN = 0;
     Object.keys(mc).forEach((d) => { if (mcNum(d) < minMc) { delete mc[d]; oldN++; } });
     if (oldN) warnings.push(oldN + ' purani MC (MC number ' + minMc + ' se kam, sirf status refresh / reinstated) hata di gayi.');
@@ -766,7 +770,22 @@ module.exports = async (req, res) => {
       const c = ahCols(keys);
       let sample = null;
       try { sample = await sodaAt(AH, { $limit: 3 }, 20000, 2); } catch (e) { sample = String(e.message || e); }
-      return res.status(200).json({ columns: keys, picked: c, sample: sample });
+      let stats = null;
+      try {
+        const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to || '')) ? req.query.to : new Date().toISOString().slice(0, 10);
+        const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || '')) ? req.query.from : new Date(Date.parse(to + 'T00:00:00Z') - 7 * 86400000).toISOString().slice(0, 10);
+        const fmt = (iso) => (c.dateType === 'text' ? iso.replace(/-/g, '') : iso + 'T00:00:00');
+        const list = await sodaAt(AH, { $select: [c.dot, c.dock, c.date, c.type, c.fin, c.reason].filter(Boolean).join(','), $where: c.date + " >= '" + fmt(from) + "' AND " + c.date + " < '" + fmt(nextDay(to)) + "' AND " + c.dock + " like 'MC%'", $limit: 5000 }, 25000, 2);
+        const byStatusReason = {}, hist = {}; let eight = 0;
+        (list || []).forEach((r) => {
+          const k = [r[c.fin], r[c.reason]].join(' | '); byStatusReason[k] = (byStatusReason[k] || 0) + 1;
+          const n = parseInt(String(r[c.dock]).replace(/\D/g, ''), 10) || 0;
+          if (String(n).length > 7) { eight++; return; }
+          const bk = Math.floor(n / 25000) * 25000; hist[bk] = (hist[bk] || 0) + 1;
+        });
+        stats = { from: from, to: to, rows: (list || []).length, eightDigitTemporary: eight, byStatusAndReason: byStatusReason, mcNumberHistogram25k: hist };
+      } catch (e) { stats = String(e.message || e); }
+      return res.status(200).json({ columns: keys, picked: c, sample: sample, stats: stats });
     }
 
     if (req.query.debug === 'live') {
