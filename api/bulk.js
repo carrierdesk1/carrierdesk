@@ -431,7 +431,7 @@ async function liveKeys() {
   return liveKeysCache;
 }
 async function liveTopUp(q, from, to, have, warnings) {
-  if (String(q.equip || '') || String(q.cargo || '')) return []; // equipment/cargo filters only exist in your table
+  const hasEqCg = !!(String(q.equip || '') || String(q.cargo || ''));
   const r0 = await sb('census?select=add_date&add_date=not.is.null&order=add_date.desc&limit=1');
   const a0 = await r0.json();
   const latest = a0 && a0[0] ? day(a0[0].add_date) : '';
@@ -450,7 +450,15 @@ async function liveTopUp(q, from, to, have, warnings) {
   let where = 'add_date >= \'' + fmt(start) + '\' AND add_date < \'' + fmt(nextDay(to)) + '\'';
   const stList = String(q.state || '').toUpperCase().split(/[^A-Z]+/).filter((x) => x.length === 2);
   if (cSt) where += ' AND ' + cSt + ' in (' + only48(stList).map((x) => "'" + x + "'").join(',') + ')';
-  const list = await soda({ $where: where, $order: 'add_date ASC', $limit: 2000 }, 20000, 2);
+  // Page through every newer carrier (a 3-week gap is thousands of rows; the old single page of 2000 cut off the newest days)
+  const list = [];
+  const t0 = Date.now();
+  for (let pg = 0; pg < 12; pg++) {
+    const part = await soda({ $where: where, $order: 'add_date ASC, ' + cDot + ' ASC', $limit: 1000, $offset: pg * 1000 }, 20000, 2);
+    (part || []).forEach((x) => list.push(x));
+    if (!part || part.length < 1000) break;
+    if (Date.now() - t0 > 40000) { warnings.push('Live FMCSA top-up stopped early (too many new carriers). Use a shorter date range.'); break; }
+  }
   const seen = {}; (have || []).forEach((x) => { seen[String(x.dot_number)] = 1; });
   const cityQ = String(q.city || '').toUpperCase().trim();
   const minU = parseInt(q.min, 10) || 0, maxU = parseInt(q.max, 10) || 0;
@@ -471,6 +479,7 @@ async function liveTopUp(q, from, to, have, warnings) {
     if (maxU && row.powerUnits > maxU) return;
     out.push(row);
   });
+  if (out.length && hasEqCg) warnings.push('Newer live carriers cannot be checked for Equipment / Cargo filters yet, so they are shown without those filters.');
   if (out.length) warnings.push('Includes ' + out.length + ' newer carrier(s) loaded live from FMCSA (your saved census table is updated only up to ' + (latest || 'an earlier date') + ').');
   return out;
 }
@@ -541,6 +550,15 @@ module.exports = async (req, res) => {
       const lv = rows && rows[0] ? rows[0].add_date : '';
       res.setHeader('Cache-Control', lv ? 'private, max-age=3600' : 'no-store');
       return res.status(200).json({ latest: day(lv) });
+    }
+
+    if (req.query.debug === 'live') {
+      const keys = await liveKeys();
+      const cAdd = keys.find((x) => x.k === 'add_date');
+      const rows = await soda({ $order: 'add_date DESC', $limit: 3 }, 20000, 2, 60000);
+      const r0 = await sb('census?select=add_date&add_date=not.is.null&order=add_date.desc&limit=1');
+      const a0 = await r0.json();
+      return res.status(200).json({ supabaseLatest: a0 && a0[0] ? a0[0].add_date : null, fmcsaAddDateType: cAdd ? cAdd.t : null, fmcsaNewest: (rows || []).map((x) => ({ dot: x.dot_number, add_date: x.add_date })) });
     }
 
     if (req.query.debug) {
