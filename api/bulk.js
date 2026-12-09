@@ -455,6 +455,7 @@ function liveMapper(keys) {
       let trucks = m.trk ? num(c[m.trk]) : 0;
       let tractors = m.trc ? num(c[m.trc]) : 0;
       if (!m.trc && m.trk && pu > trucks) tractors = pu - trucks;   // census only gives power units + trucks: the rest are tractors
+      else if (!m.trk && m.trc && pu > tractors) trucks = pu - tractors;   // census only gives power units + tractors: the rest are straight trucks
       const trailers = m.trl ? num(c[m.trl]) : 0;
       return {
         dot: dot, mc: '', name: c[m.name] || c[m.dba] || '', dba: c[m.dba] || '', phone: fmtPhone(c[m.ph]), cellPhone: fmtPhone(c[m.cell]),
@@ -525,7 +526,7 @@ async function liveTopUp(q, from, to, have, warnings) {
     const dot = String(c[cDot] || ''); if (!dot || seen[dot]) return;
     if (cPre && c[cPre] && String(c[cPre]).toUpperCase() !== 'MC') return;
     const row = mp.row(c);
-    row.dot = dot; row.mc = cDock && c[cDock] ? 'MC' + stripZeros(c[cDock]) : '';
+    row.dot = dot; row.mc = ''; row._d1 = cDock && c[cDock] ? stripZeros(c[cDock]) : '';
     if (cityQ && String(row.city).toUpperCase().indexOf(cityQ) === -1) return;
     if (q.hasemail === '1' && !row.email) return;
     if (q.hasphone === '1' && !row.phone && !row.cellPhone) return;
@@ -836,14 +837,17 @@ module.exports = async (req, res) => {
             const l = au1.map[stripZeros(x.dot)] || [];
             const d = l.find((r) => /^MC/i.test(String(r.docket_number || '')));
             if (d) x.mc = String(d.docket_number).toUpperCase();
+            else if (x._d1 && x._d1.length <= 7) x.mc = 'MC' + x._d1;
           });
           rows = rows.filter((x) => x.mc);
           total = null;
         } else {
+          rows.forEach((x) => { if (!x.mc && x._d1 && x._d1.length <= 7) x.mc = 'MC' + x._d1; });
           warnings.push('MC numbers of new carriers could not be loaded right now, so carriers without MC are shown. Press Fetch again in a minute.');
         }
       }
     }
+    rows.forEach((x) => { delete x._d1; });
     const drop = { units: 0, equip: 0, cargo: 0, auth: 0 };
     let outRows = rows;
 
