@@ -610,6 +610,17 @@ async function grantedFetch(q, from, to, warnings) {
     const d = stripZeros(r[c.dot]); if (!d) return;
     if (!mc[d]) mc[d] = { mc: String(r[c.dock]).toUpperCase().replace(/\s+/g, ''), date: day(r[c.date]) };
   });
+  // Old MC numbers (decades-old carriers whose status was only re-activated / refreshed) are not newly granted authority.
+  // New MC numbers are handed out in order, so keep only MCs close to the newest MC number in this list.
+  const mcNum = (d) => parseInt(String(mc[d].mc).replace(/\D/g, ''), 10) || 0;
+  const nums = Object.keys(mc).map(mcNum).filter((n) => n > 0).sort((a, b) => a - b);
+  if (nums.length) {
+    const ref = nums[Math.min(nums.length - 1, Math.floor(nums.length * 0.98))];
+    const minMc = ref - 80000;
+    let oldN = 0;
+    Object.keys(mc).forEach((d) => { if (mcNum(d) < minMc) { delete mc[d]; oldN++; } });
+    if (oldN) warnings.push(oldN + ' purani MC (MC number ' + minMc + ' se kam, sirf status refresh / reinstated) hata di gayi.');
+  }
   let dots = Object.keys(mc).slice(0, 3000);
 
 // Reinstated carriers drop karo: jin ki authority range se PEHLE bhi Active reh chuki hai
@@ -827,7 +838,7 @@ module.exports = async (req, res) => {
       }
     }
     let rows = raw.map(rowOut).concat(liveRows);
-    if (gMc) rows.forEach((x) => { const g = gMc[stripZeros(x.dot)]; if (g) { if (!x.mc) x.mc = g.mc; x.granted = g.date; } });
+    if (gMc) rows.forEach((x) => { const g = gMc[stripZeros(x.dot)]; if (g) { if (!x.mc) x.mc = g.mc; x.granted = g.date; x.authority = 'Active'; } });
     if (mode === 'date') {
       const needMc = rows.filter((x) => !x.mc);
       if (needMc.length) {
