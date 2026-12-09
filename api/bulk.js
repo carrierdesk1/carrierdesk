@@ -583,15 +583,17 @@ async function grantedFetch(q, from, to, warnings) {
   const where = c.date + " >= '" + fmt(from) + "' AND " + c.date + " < '" + fmt(nextDay(to)) + "'";
   const select = [c.dot, c.dock, c.date, c.type, c.fin, c.reason].filter(Boolean).join(',');
   // Only MC dockets, newest first, up to 3 pages of 5000 (a 7-day range is far below that)
-  const mcWhere = where + ' AND ' + c.dock + " like 'MC%'";
+  // FMCSA marks every authority with a status + reason: 'Active | Granted' = newly granted, 'Active | Reinstated' = old carrier coming back
+  const gWhere = (c.fin && c.reason) ? where + ' AND upper(' + c.fin + ") = 'ACTIVE' AND upper(" + c.reason + ") = 'GRANTED'" : where;
+  const mcWhere = gWhere + ' AND ' + c.dock + " like 'MC%'";
   const list = [];
   let useMc = true, capped = false;
   for (let pg = 0; pg < 3; pg++) {
     let part;
     try {
-      part = await sodaAt(AH, { $select: select, $where: useMc ? mcWhere : where, $order: c.date + ' DESC', $limit: 5000, $offset: pg * 5000 }, 20000, 2);
+      part = await sodaAt(AH, { $select: select, $where: useMc ? mcWhere : gWhere, $order: c.date + ' DESC', $limit: 5000, $offset: pg * 5000 }, 20000, 2);
     } catch (e) {
-      if (useMc && pg === 0) { useMc = false; part = await sodaAt(AH, { $select: select, $where: where, $order: c.date + ' DESC', $limit: 5000, $offset: 0 }, 20000, 2); }
+      if (useMc && pg === 0) { useMc = false; part = await sodaAt(AH, { $select: select, $where: gWhere, $order: c.date + ' DESC', $limit: 5000, $offset: 0 }, 20000, 2); }
       else throw e;
     }
     (part || []).forEach((x) => list.push(x));
@@ -607,7 +609,8 @@ async function grantedFetch(q, from, to, warnings) {
     // 8-digit "MC" numbers (e.g. MC99140341) are temporary numbers of applications that are still PENDING, not granted authority
     if (stripZeros(r[c.dock]).length > 7) return;
     if (c.type && /broker|forwarder/i.test(String(r[c.type] || ''))) return;
-    if (c.reason && /reinstat|restor|rescind|lift|withdraw|correct/i.test(String(r[c.reason] || ''))) { reinN++; return; }
+    if (c.reason && !/^granted$/i.test(String(r[c.reason] || '').trim())) { reinN++; return; }
+    if (c.fin && !/^active$/i.test(String(r[c.fin] || '').trim())) return;
     if (c.fin && statusFilter) {
       const sv = String(r[c.fin] || '');
       if (/inactive|revok|cancel|terminat|dismiss|withdraw|expire|pend/i.test(sv) || !/active|grant/i.test(sv)) return; // keep only rows where the authority became ACTIVE
@@ -615,14 +618,13 @@ async function grantedFetch(q, from, to, warnings) {
     const d = stripZeros(r[c.dot]); if (!d) return;
     if (!mc[d]) mc[d] = { mc: String(r[c.dock]).toUpperCase().replace(/\s+/g, ''), date: day(r[c.date]) };
   });
-  if (reinN) warnings.push(reinN + ' reinstated/restored authority record(s) (reason column) hata diye gaye.');
   // Old MC numbers (decades-old carriers whose status was only re-activated / refreshed) are not newly granted authority.
   // New MC numbers are handed out in order, so keep only MCs close to the newest MC number in this list.
   const mcNum = (d) => parseInt(String(mc[d].mc).replace(/\D/g, ''), 10) || 0;
   const nums = Object.keys(mc).map(mcNum).filter((n) => n > 0).sort((a, b) => a - b);
   if (nums.length) {
     const ref = nums[Math.min(nums.length - 1, Math.floor(nums.length * 0.98))];
-    const minMc = ref - (parseInt(q.mcwin, 10) || 60000); // new MC numbers are given out in order; add &mcwin=150000 to the URL for a wider window
+    const minMc = ref - (parseInt(q.mcwin, 10) || 100000); // new MC numbers are given out in order; add &mcwin=150000 to the URL for a wider window
     let oldN = 0;
     Object.keys(mc).forEach((d) => { if (mcNum(d) < minMc) { delete mc[d]; oldN++; } });
     if (oldN) warnings.push(oldN + ' purani MC (MC number ' + minMc + ' se kam, sirf status refresh / reinstated) hata di gayi.');
