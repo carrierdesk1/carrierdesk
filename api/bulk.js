@@ -559,8 +559,27 @@ async function grantedFetch(q, from, to, warnings) {
     const d = stripZeros(r[c.dot]); if (!d) return;
     if (!mc[d]) mc[d] = { mc: String(r[c.dock]).toUpperCase().replace(/\s+/g, ''), date: day(r[c.date]) };
   });
-  const dots = Object.keys(mc).slice(0, 3000);
-  if (!dots.length) { warnings.push('No MC authority was granted in this date range in the FMCSA authority history.'); return { raw: [], live: [], mc: mc }; }
+  let dots = Object.keys(mc).slice(0, 3000);
+
+// Reinstated carriers drop karo: jin ki authority range se PEHLE bhi Active reh chuki hai
+if (dots.length && c.fin) {
+  const old = {};
+  const grp = [];
+  for (let i = 0; i < dots.length; i += 150) grp.push(dots.slice(i, i + 150));
+  try {
+    const res2 = await Promise.all(grp.map((g) => {
+      const vals = [];
+      g.forEach((d) => { vals.push("'" + d + "'"); vals.push("'" + d.padStart(8, '0') + "'"); });
+      const w = c.dot + ' in (' + vals.join(',') + ') AND ' + c.date + " < '" + fmt(from) + "' AND upper(" + c.fin + ") like 'ACTIVE%'" + (c.type ? ' AND ' + c.type + " not like '%BROKER%'" : '');
+      return sodaAt(AH, { $select: c.dot, $where: w, $group: c.dot, $limit: 5000 }, 20000, 2);
+    }));
+    res2.forEach((rows) => rows.forEach((r) => { old[stripZeros(r[c.dot])] = 1; }));
+    const before = dots.length;
+    dots = dots.filter((d) => !old[d]);
+    if (before !== dots.length) warnings.push((before - dots.length) + ' reinstated carrier(s) (purani MC, pehle bhi Active) hata diye gaye.');
+  } catch (e) { warnings.push('Reinstated check fail hua: ' + (e.message || e)); }
+}
+if (!dots.length) { warnings.push('No MC authority was granted ...
   const filter = censusFilter(q, 'granted', '', '', from, to);
   const chunks = [];
   for (let i = 0; i < dots.length; i += 150) chunks.push(dots.slice(i, i + 150));
