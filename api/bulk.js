@@ -425,6 +425,59 @@ function only48(list) { const k = (list || []).filter((x) => L48.indexOf(x) > -1
 
 // ---- Live top-up: carriers added to FMCSA AFTER the newest date in your Supabase census table ----
 let liveKeysCache = null;
+
+// ---- Live FMCSA census rows -> same shape as your saved table, incl. truck type (equipment) and cargo ----
+function liveMapper(keys) {
+  const col = (re) => (keys.find((x) => re.test(x.k)) || {}).k || '';
+  const m = {
+    dot: col(/^dot_number$/), name: col(/^legal_name$/), dba: col(/^dba_name$/), ph: col(/^(phone|telephone)$/), cell: col(/^cell_phone$/),
+    em: col(/^email_address$/), off: col(/^company_officer_1$/), pu: col(/^(power_units|nbr_power_unit)$/), dr: col(/^(total_drivers|driver_total)$/),
+    city: col(/^phy_city$/), st: col(/^phy_state$/), add: col(/^add_date$/),
+    trk: col(/^(truck_units|owntruck|straight_trucks?)$/), trc: col(/^(tractor_units|owntract|tractors?)$/), trl: col(/^(trailer_units|owntrail|trailers?)$/)
+  };
+  const cg = [];
+  Object.keys(CARGO).forEach((label) => { const k = col(new RegExp('^crgo_' + CARGO[label] + '$', 'i')); if (k) cg.push([label, k]); });
+  const yes = (v) => { const s = String(v == null ? '' : v).trim().toUpperCase(); return !!s && s !== 'N' && s !== '0' && s !== 'NO' && s !== 'FALSE'; };
+  // Truck type from the unit counts (estimated): tractors+trucks = Multi Trucks; tractors with trailers = Big Equipment; tractors only = Power Only; straight trucks = Box Truck
+  function equip(tractors, trucks, trailers, units) {
+    if (!tractors && !trucks && !units) return 'Unknown';
+    if (!m.trc && !m.trk) return 'Unknown';
+    if (tractors > 0 && trucks > 0) return 'Multi Trucks';
+    if (tractors > 0) return !m.trl || trailers > 0 ? 'Big Equipment' : 'Power Only';
+    if (trucks > 0) return trucks >= 2 ? 'Multi Trucks' : 'Box Truck';
+    return 'Unknown';
+  }
+  return {
+    cols: m,
+    row(c) {
+      const dot = stripZeros(c[m.dot]);
+      const pu = num(c[m.pu]);
+      let trucks = m.trk ? num(c[m.trk]) : 0;
+      let tractors = m.trc ? num(c[m.trc]) : 0;
+      if (!m.trc && m.trk && pu > trucks) tractors = pu - trucks;   // census only gives power units + trucks: the rest are tractors
+      const trailers = m.trl ? num(c[m.trl]) : 0;
+      return {
+        dot: dot, mc: '', name: c[m.name] || c[m.dba] || '', dba: c[m.dba] || '', phone: fmtPhone(c[m.ph]), cellPhone: fmtPhone(c[m.cell]),
+        email: String(c[m.em] || '').toLowerCase(), officer: c[m.off] || '', powerUnits: pu, drivers: num(c[m.dr]),
+        tractors: tractors, straightTrucks: trucks, trailers: trailers, equipment: equip(tractors, trucks, trailers, pu),
+        cargo: cg.filter((x) => yes(c[x[1]])).map((x) => x[0]), city: c[m.city] || '', state: c[m.st] || '',
+        addDate: m.add ? day(c[m.add]) : '', safety: '', crashes: '', live: true
+      };
+    },
+    // equipment / cargo filters for live rows (a row whose type is Unknown is kept)
+    pass(row, q) {
+      const eq = String(q.equip || '').split('|').filter((x) => EQUIP_OK.indexOf(x) !== -1);
+      if (eq.length && row.equipment !== 'Unknown' && eq.indexOf(row.equipment) === -1) return false;
+      const want = String(q.cargo || '').split('|').filter((x) => CARGO[x]);
+      if (want.length && cg.length) {
+        const has = want.filter((x) => row.cargo.indexOf(x) !== -1).length;
+        if (q.match === 'all' ? has < want.length : has === 0) return false;
+      }
+      return true;
+    }
+  };
+}
+
 async function liveKeys() {
   // never keep an empty list in the cache (a failed/throttled request would break every later request)
   if (liveKeysCache && liveKeysCache.length) return liveKeysCache;
@@ -466,24 +519,21 @@ async function liveTopUp(q, from, to, have, warnings) {
   const seen = {}; (have || []).forEach((x) => { seen[String(x.dot_number)] = 1; });
   const cityQ = String(q.city || '').toUpperCase().trim();
   const minU = parseInt(q.min, 10) || 0, maxU = parseInt(q.max, 10) || 0;
+  const mp = liveMapper(keys);
   const out = [];
   (list || []).forEach((c) => {
     const dot = String(c[cDot] || ''); if (!dot || seen[dot]) return;
     if (cPre && c[cPre] && String(c[cPre]).toUpperCase() !== 'MC') return;
-    const row = {
-      dot: dot, mc: cDock && c[cDock] ? 'MC' + stripZeros(c[cDock]) : '', name: c[cName] || c[cDba] || '', dba: c[cDba] || '',
-      phone: fmtPhone(c[cPh]), cellPhone: fmtPhone(c[cCell]), email: String(c[cEm] || '').toLowerCase(), officer: c[cOff] || '',
-      powerUnits: num(c[cPu]), drivers: num(c[cDr]), tractors: 0, straightTrucks: 0, trailers: 0, equipment: 'Unknown', cargo: [],
-      city: c[cCity] || '', state: c[cSt] || '', addDate: day(c[cAdd.k]), safety: '', crashes: '', live: true
-    };
+    const row = mp.row(c);
+    row.dot = dot; row.mc = cDock && c[cDock] ? 'MC' + stripZeros(c[cDock]) : '';
     if (cityQ && String(row.city).toUpperCase().indexOf(cityQ) === -1) return;
     if (q.hasemail === '1' && !row.email) return;
     if (q.hasphone === '1' && !row.phone && !row.cellPhone) return;
     if (minU && row.powerUnits < minU) return;
     if (maxU && row.powerUnits > maxU) return;
+    if (!mp.pass(row, q)) return;
     out.push(row);
   });
-  if (out.length && hasEqCg) warnings.push('Newer live carriers cannot be checked for Equipment / Cargo filters yet, so they are shown without those filters.');
   if (out.length) warnings.push('Includes ' + out.length + ' newer carrier(s) loaded live from FMCSA (your saved census table is updated only up to ' + (latest || 'an earlier date') + ').');
   return out;
 }
@@ -548,7 +598,7 @@ async function grantedFetch(q, from, to, warnings) {
   }
   if (capped) warnings.push('Date range is very large, only the newest ' + list.length + ' authority records were checked. Use a shorter range (7 days) to see everything.');
   const mc = {};
-  const statusFilter = !!c.fin && (list || []).some((r) => /active/i.test(String(r[c.fin] || '')));
+  const statusFilter = !!c.fin; // only authorities that became ACTIVE in the range
   (list || []).forEach((r) => {
     if (!/^MC/i.test(String(r[c.dock] || ''))) return;
     if (c.type && /broker|forwarder/i.test(String(r[c.type] || ''))) return;
@@ -610,25 +660,22 @@ if (!dots.length) { warnings.push('No MC authority was granted in this date rang
           const vals = []; g.forEach((d) => { vals.push("'" + d + "'"); vals.push("'" + d.padStart(8, '0') + "'"); });
           return soda({ $where: cDot + ' in (' + vals.join(',') + ')', $limit: 1000 }, 20000, 2);
         }));
+        const mp = liveMapper(lk);
         [].concat.apply([], lp).forEach((r) => {
           const dot = stripZeros(r[cDot]); if (!dot) return;
-          const row = {
-            dot: dot, mc: '', name: r[cName] || r[cDba] || '', dba: r[cDba] || '', phone: fmtPhone(r[cPh]), cellPhone: fmtPhone(r[cCell]),
-            email: String(r[cEm] || '').toLowerCase(), officer: r[cOff] || '', powerUnits: num(r[cPu]), drivers: num(r[cDr]), tractors: 0, straightTrucks: 0,
-            trailers: 0, equipment: 'Unknown', cargo: [], city: r[cCity] || '', state: r[cSt] || '', addDate: cAddD ? day(r[cAddD]) : '', safety: '', crashes: '', live: true
-          };
+          const row = mp.row(r);
           if (cSt && allowed.indexOf(String(row.state).toUpperCase()) === -1) return;
           if (cityQ && String(row.city).toUpperCase().indexOf(cityQ) === -1) return;
           if (q.hasemail === '1' && !row.email) return;
           if (q.hasphone === '1' && !row.phone && !row.cellPhone) return;
           if (minU && row.powerUnits < minU) return;
           if (maxU && row.powerUnits > maxU) return;
+          if (!mp.pass(row, q)) return;
           live.push(row);
         });
       }
     } catch (e) { warnings.push('Live FMCSA lookup for newer carriers failed: ' + (e.message || e)); }
   }
-  if ((String(q.equip || '') || String(q.cargo || '')) && live.length) warnings.push('Newer live carriers cannot be checked for Equipment / Cargo filters yet, so they are shown without those filters.');
   return { raw: raw, live: live, mc: mc };
 }
 
@@ -714,7 +761,7 @@ module.exports = async (req, res) => {
       const rows = await soda({ $order: 'add_date DESC', $limit: 3 }, 20000, 2, 60000);
       const r0 = await sb('census?select=add_date&add_date=not.is.null&order=add_date.desc&limit=1');
       const a0 = await r0.json();
-      return res.status(200).json({ supabaseLatest: a0 && a0[0] ? a0[0].add_date : null, fmcsaAddDateType: cAdd ? cAdd.t : null, fmcsaNewest: (rows || []).map((x) => ({ dot: x.dot_number, add_date: x.add_date })) });
+      return res.status(200).json({ liveColumns: keys.map((x) => x.k), supabaseLatest: a0 && a0[0] ? a0[0].add_date : null, fmcsaAddDateType: cAdd ? cAdd.t : null, fmcsaNewest: (rows || []).map((x) => ({ dot: x.dot_number, add_date: x.add_date })) });
     }
 
     if (req.query.debug) {
