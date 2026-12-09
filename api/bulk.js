@@ -579,7 +579,7 @@ if (dots.length && c.fin) {
     if (before !== dots.length) warnings.push((before - dots.length) + ' reinstated carrier(s) (purani MC, pehle bhi Active) hata diye gaye.');
   } catch (e) { warnings.push('Reinstated check fail hua: ' + (e.message || e)); }
 }
-if (!dots.length) { warnings.push('No MC authority was granted ...
+if (!dots.length) { warnings.push('No MC authority was granted in this date range.'); return { raw: [], live: [], mc: {} }; }
   const filter = censusFilter(q, 'granted', '', '', from, to);
   const chunks = [];
   for (let i = 0; i < dots.length; i += 150) chunks.push(dots.slice(i, i + 150));
