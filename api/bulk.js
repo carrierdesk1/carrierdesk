@@ -1,11 +1,11 @@
 // Bulk carrier search from YOUR Supabase 'census' table (imported from the FMCSA Company Census File).
 // Needs in Vercel: SUPABASE_URL, SUPABASE_SERVICE_KEY (secret key), SUPABASE_ANON_KEY (for login).
-// Bulk carrier search from the FMCSA Company Census File (free, no key).
 // GET /api/bulk?mode=mc&from=500000&to=505000
 // GET /api/bulk?mode=date&from=2026-11-05&to=2026-11-10
+// GET /api/bulk?mode=granted&from=2026-12-02&to=2026-12-09
 // Optional: min, max (power units), equip=Big Equipment|Power Only|Box Truck|Multi Trucks,
 //           cargo=General Freight|Household Goods, match=any|all, auth=active|inactive, offset
-// Debug:    /api/bulk?debug=1
+// Debug:    /api/bulk?debug=1   /api/bulk?debug=granted   /api/bulk?debug=live
 const DATASET = 'az4n-8mr2';
 const CENSUS = 'https://data.transportation.gov/resource/' + DATASET + '.json';
 const META = 'https://data.transportation.gov/api/views/' + DATASET + '.json';
@@ -426,11 +426,13 @@ function only48(list) { const k = (list || []).filter((x) => L48.indexOf(x) > -1
 // ---- Live top-up: carriers added to FMCSA AFTER the newest date in your Supabase census table ----
 let liveKeysCache = null;
 async function liveKeys() {
-  if (liveKeysCache) return liveKeysCache;
+  // never keep an empty list in the cache (a failed/throttled request would break every later request)
+  if (liveKeysCache && liveKeysCache.length) return liveKeysCache;
   const r = await fetch(META, { signal: AbortSignal.timeout(6000), headers: tokenHeaders() });
   const j = await r.json();
-  liveKeysCache = (j.columns || []).map((c) => ({ k: c.fieldName, t: c.dataTypeName }));
-  return liveKeysCache;
+  const k = (j.columns || []).map((c) => ({ k: c.fieldName, t: c.dataTypeName })).filter((c) => c.k && c.k.charAt(0) !== ':');
+  if (k.length) liveKeysCache = k;
+  return k;
 }
 async function liveTopUp(q, from, to, have, warnings) {
   const hasEqCg = !!(String(q.equip || '') || String(q.cargo || ''));
@@ -487,16 +489,28 @@ async function liveTopUp(q, from, to, have, warnings) {
 }
 
 // ---- Carriers whose MC authority was GRANTED in a date range (even if they were added to the census weeks ago) ----
-// Source: FMCSA "Motus AuthHist - All With History" (yu5v-wbh6). Column names are discovered automatically; open /api/bulk?debug=granted to see them.
+// Source: FMCSA "Motus AuthHist - All With History" (yu5v-wbh6).
+// Columns (confirmed with /api/bulk?debug=granted): docket_number, usdot_number, op_auth_type, op_auth_status, reason, status_change_date (text, YYYYMMDD)
 const AH = 'https://data.transportation.gov/resource/yu5v-wbh6.json';
 const AH_META = 'https://data.transportation.gov/api/views/yu5v-wbh6.json';
+const AH_FALLBACK = [
+  { k: 'docket_number', t: 'text' }, { k: 'usdot_number', t: 'text' },
+  { k: 'op_auth_type', t: 'text' }, { k: 'op_auth_status', t: 'text' },
+  { k: 'reason', t: 'text' }, { k: 'status_change_date', t: 'text' }
+];
 let ahKeysCache = null;
 async function ahKeys() {
-  if (ahKeysCache) return ahKeysCache;
-  const r = await fetch(AH_META, { signal: AbortSignal.timeout(6000), headers: tokenHeaders() });
-  const j = await r.json();
-  ahKeysCache = (j.columns || []).map((c) => ({ k: c.fieldName, t: c.dataTypeName })).filter((c) => c.k && c.k.charAt(0) !== ':');
-  return ahKeysCache;
+  // never cache an empty list; if the metadata request fails, use the known columns
+  if (ahKeysCache && ahKeysCache.length) return ahKeysCache;
+  try {
+    const r = await fetch(AH_META, { signal: AbortSignal.timeout(6000), headers: tokenHeaders() });
+    if (r.ok) {
+      const j = await r.json();
+      const k = (j.columns || []).map((c) => ({ k: c.fieldName, t: c.dataTypeName })).filter((c) => c.k && c.k.charAt(0) !== ':');
+      if (k.length) { ahKeysCache = k; return k; }
+    }
+  } catch (e) { /* use fallback */ }
+  return AH_FALLBACK;
 }
 function ahCols(keys) {
   const one = (re) => (keys.find((x) => re.test(x.k)) || {});
