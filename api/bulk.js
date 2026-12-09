@@ -370,6 +370,8 @@ function censusFilter(q, mode, f, t, from, to) {
   const p = [];
   if (mode === 'mc') {
     p.push('mc_n=gte.' + f, 'mc_n=lte.' + t);
+  } else if (mode === 'granted') {
+    /* dates come from the authority history, not from add_date */
   } else {
     p.push('add_date=gte.' + from, 'add_date=lt.' + nextDay(to));
     // New carriers have no MC in the census file yet (it is resolved from the authority data below), so only older ranges require mc_n
@@ -484,6 +486,115 @@ async function liveTopUp(q, from, to, have, warnings) {
   return out;
 }
 
+// ---- Carriers whose MC authority was GRANTED in a date range (even if they were added to the census weeks ago) ----
+// Source: FMCSA "Motus AuthHist - All With History" (yu5v-wbh6). Column names are discovered automatically; open /api/bulk?debug=granted to see them.
+const AH = 'https://data.transportation.gov/resource/yu5v-wbh6.json';
+const AH_META = 'https://data.transportation.gov/api/views/yu5v-wbh6.json';
+let ahKeysCache = null;
+async function ahKeys() {
+  if (ahKeysCache) return ahKeysCache;
+  const r = await fetch(AH_META, { signal: AbortSignal.timeout(6000), headers: tokenHeaders() });
+  const j = await r.json();
+  ahKeysCache = (j.columns || []).map((c) => ({ k: c.fieldName, t: c.dataTypeName })).filter((c) => c.k && c.k.charAt(0) !== ':');
+  return ahKeysCache;
+}
+function ahCols(keys) {
+  const one = (re) => (keys.find((x) => re.test(x.k)) || {});
+  const date = keys.find((x) => /orig.*served.*date/i.test(x.k)) || keys.find((x) => /orig.*date/i.test(x.k)) || keys.find((x) => /grant.*date/i.test(x.k)) || {};
+  return {
+    dot: one(/^(usdot|us_dot|dot)(_number)?$/i).k || '',
+    dock: one(/^docket(_number)?$/i).k || '',
+    date: date.k || '', dateType: date.t || '',
+    type: (keys.find((x) => /(auth|license).*type|^type/i.test(x.k)) || {}).k || '',
+    fin: (keys.find((x) => /final/i.test(x.k) && !/date/i.test(x.k)) || {}).k || ''
+  };
+}
+async function grantedFetch(q, from, to, warnings) {
+  const keys = await ahKeys();
+  const c = ahCols(keys);
+  if (!c.dot || !c.dock || !c.date) throw new Error('Authority history columns not found. Open /api/bulk?debug=granted and send me the result.');
+  const fmt = (iso) => (c.dateType === 'text' ? iso.replace(/-/g, '') : iso + 'T00:00:00');
+  const where = c.date + " >= '" + fmt(from) + "' AND " + c.date + " < '" + fmt(nextDay(to)) + "'";
+  const select = [c.dot, c.dock, c.date, c.type, c.fin].filter(Boolean).join(',');
+  // Only MC dockets, newest first, up to 3 pages of 5000 (a 7-day range is far below that)
+  const mcWhere = where + ' AND ' + c.dock + " like 'MC%'";
+  const list = [];
+  let useMc = true, capped = false;
+  for (let pg = 0; pg < 3; pg++) {
+    let part;
+    try {
+      part = await sodaAt(AH, { $select: select, $where: useMc ? mcWhere : where, $order: c.date + ' DESC', $limit: 5000, $offset: pg * 5000 }, 20000, 2);
+    } catch (e) {
+      if (useMc && pg === 0) { useMc = false; part = await sodaAt(AH, { $select: select, $where: where, $order: c.date + ' DESC', $limit: 5000, $offset: 0 }, 20000, 2); }
+      else throw e;
+    }
+    (part || []).forEach((x) => list.push(x));
+    if (!part || part.length < 5000) break;
+    if (pg === 2) capped = true;
+  }
+  if (capped) warnings.push('Date range is very large, only the newest ' + list.length + ' authority records were checked. Use a shorter range (7 days) to see everything.');
+  const mc = {};
+  (list || []).forEach((r) => {
+    if (!/^MC/i.test(String(r[c.dock] || ''))) return;
+    if (c.type && /broker|forwarder/i.test(String(r[c.type] || ''))) return;
+    if (c.fin && /revok|cancel|terminat|dismiss|withdraw|expire|inactive/i.test(String(r[c.fin] || ''))) return;
+    const d = stripZeros(r[c.dot]); if (!d) return;
+    if (!mc[d]) mc[d] = { mc: String(r[c.dock]).toUpperCase().replace(/\s+/g, ''), date: day(r[c.date]) };
+  });
+  const dots = Object.keys(mc).slice(0, 3000);
+  if (!dots.length) { warnings.push('No MC authority was granted in this date range in the FMCSA authority history.'); return { raw: [], live: [], mc: mc }; }
+  const filter = censusFilter(q, 'granted', '', '', from, to);
+  const chunks = [];
+  for (let i = 0; i < dots.length; i += 150) chunks.push(dots.slice(i, i + 150));
+  const parts = await Promise.all(chunks.map(async (g) => {
+    const r = await sb('census?select=' + SELECT + '&dot_number=in.(' + g.join(',') + ')&' + filter + '&limit=1000', { ms: 28000 });
+    return r.json();
+  }));
+  const raw = [].concat.apply([], parts);
+  const have = {}; raw.forEach((x) => { have[stripZeros(x.dot_number)] = 1; });
+  // carriers not in your saved table yet: load them live from the FMCSA census
+  const live = [];
+  const miss = dots.filter((d) => !have[d]);
+  if (miss.length) {
+    try {
+      const lk = await liveKeys();
+      const col = (re) => (lk.find((x) => re.test(x.k)) || {}).k || '';
+      const cDot = col(/^dot_number$/), cName = col(/^legal_name$/), cDba = col(/^dba_name$/), cPh = col(/^(phone|telephone)$/), cCell = col(/^cell_phone$/),
+        cEm = col(/^email_address$/), cOff = col(/^company_officer_1$/), cPu = col(/^(power_units|nbr_power_unit)$/), cDr = col(/^(total_drivers|driver_total)$/),
+        cCity = col(/^phy_city$/), cSt = col(/^phy_state$/), cAddD = col(/^add_date$/);
+      if (cDot) {
+        const stList = String(q.state || '').toUpperCase().split(/[^A-Z]+/).filter((x) => x.length === 2);
+        const allowed = only48(stList);
+        const cityQ = String(q.city || '').toUpperCase().trim();
+        const minU = parseInt(q.min, 10) || 0, maxU = parseInt(q.max, 10) || 0;
+        const mg = [];
+        for (let i = 0; i < miss.length; i += 100) mg.push(miss.slice(i, i + 100));
+        const lp = await Promise.all(mg.map((g) => {
+          const vals = []; g.forEach((d) => { vals.push("'" + d + "'"); vals.push("'" + d.padStart(8, '0') + "'"); });
+          return soda({ $where: cDot + ' in (' + vals.join(',') + ')', $limit: 1000 }, 20000, 2);
+        }));
+        [].concat.apply([], lp).forEach((r) => {
+          const dot = stripZeros(r[cDot]); if (!dot) return;
+          const row = {
+            dot: dot, mc: '', name: r[cName] || r[cDba] || '', dba: r[cDba] || '', phone: fmtPhone(r[cPh]), cellPhone: fmtPhone(r[cCell]),
+            email: String(r[cEm] || '').toLowerCase(), officer: r[cOff] || '', powerUnits: num(r[cPu]), drivers: num(r[cDr]), tractors: 0, straightTrucks: 0,
+            trailers: 0, equipment: 'Unknown', cargo: [], city: r[cCity] || '', state: r[cSt] || '', addDate: cAddD ? day(r[cAddD]) : '', safety: '', crashes: '', live: true
+          };
+          if (cSt && allowed.indexOf(String(row.state).toUpperCase()) === -1) return;
+          if (cityQ && String(row.city).toUpperCase().indexOf(cityQ) === -1) return;
+          if (q.hasemail === '1' && !row.email) return;
+          if (q.hasphone === '1' && !row.phone && !row.cellPhone) return;
+          if (minU && row.powerUnits < minU) return;
+          if (maxU && row.powerUnits > maxU) return;
+          live.push(row);
+        });
+      }
+    } catch (e) { warnings.push('Live FMCSA lookup for newer carriers failed: ' + (e.message || e)); }
+  }
+  if ((String(q.equip || '') || String(q.cargo || '')) && live.length) warnings.push('Newer live carriers cannot be checked for Equipment / Cargo filters yet, so they are shown without those filters.');
+  return { raw: raw, live: live, mc: mc };
+}
+
 module.exports = async (req, res) => {
   try {
     if (req.query.mode === 'ping') {
@@ -552,6 +663,14 @@ module.exports = async (req, res) => {
       return res.status(200).json({ latest: day(lv) });
     }
 
+    if (req.query.debug === 'granted') {
+      const keys = await ahKeys();
+      const c = ahCols(keys);
+      let sample = null;
+      try { sample = await sodaAt(AH, { $limit: 3 }, 20000, 2); } catch (e) { sample = String(e.message || e); }
+      return res.status(200).json({ columns: keys, picked: c, sample: sample });
+    }
+
     if (req.query.debug === 'live') {
       const keys = await liveKeys();
       const cAdd = keys.find((x) => x.k === 'add_date');
@@ -598,24 +717,32 @@ module.exports = async (req, res) => {
       }
     }
 
-    const filter = censusFilter(req.query, mode, f, t, from, to);
-    const url = 'census?select=' + SELECT + '&' + filter + '&order=' + order + '&limit=' + PAGE + '&offset=' + offset;
-    const headers = offset === 0 ? { Prefer: 'count=exact' } : {};
-    const r = await sb(url, { headers: headers, ms: 28000 });
-    const raw = await r.json();
-    let total = null;
-    if (offset === 0) {
-      const cr = String(r.headers.get('content-range') || '');
-      const n = parseInt(cr.split('/')[1], 10);
-      total = isFinite(n) ? n : null;
-    }
-
-    let liveRows = [];
-    if (mode === 'date' && offset === 0) {
-      try { liveRows = await liveTopUp(req.query, from, to, raw, warnings); } catch (e) { warnings.push('Live FMCSA top-up failed: ' + (e.message || e)); }
-      if (total != null) total += liveRows.length;
+    let raw, total = null, liveRows = [], gMc = null;
+    if (mode === 'granted') {
+      let g = { raw: [], live: [], mc: {} };
+      if (offset === 0) {
+        try { g = await grantedFetch(req.query, from, to, warnings); } catch (e) { warnings.push('Authority-granted lookup failed: ' + (e.message || e)); }
+      }
+      raw = g.raw; liveRows = g.live; gMc = g.mc;
+      total = offset === 0 ? raw.length + liveRows.length : null;
+    } else {
+      const filter = censusFilter(req.query, mode, f, t, from, to);
+      const url = 'census?select=' + SELECT + '&' + filter + '&order=' + order + '&limit=' + PAGE + '&offset=' + offset;
+      const headers = offset === 0 ? { Prefer: 'count=exact' } : {};
+      const r = await sb(url, { headers: headers, ms: 28000 });
+      raw = await r.json();
+      if (offset === 0) {
+        const cr = String(r.headers.get('content-range') || '');
+        const n = parseInt(cr.split('/')[1], 10);
+        total = isFinite(n) ? n : null;
+      }
+      if (mode === 'date' && offset === 0) {
+        try { liveRows = await liveTopUp(req.query, from, to, raw, warnings); } catch (e) { warnings.push('Live FMCSA top-up failed: ' + (e.message || e)); }
+        if (total != null) total += liveRows.length;
+      }
     }
     let rows = raw.map(rowOut).concat(liveRows);
+    if (gMc) rows.forEach((x) => { const g = gMc[stripZeros(x.dot)]; if (g) { if (!x.mc) x.mc = g.mc; x.granted = g.date; } });
     if (mode === 'date') {
       const needMc = rows.filter((x) => !x.mc);
       if (needMc.length) {
@@ -652,7 +779,7 @@ module.exports = async (req, res) => {
 
     if (freeN !== null) { freeN++; await freeBump(who.id, freeN); }
 
-    let nextOff = raw.length === PAGE ? offset + PAGE : null;
+    let nextOff = mode === 'granted' ? null : (raw.length === PAGE ? offset + PAGE : null);
     if (!isPro) {
       outRows = offset > 0 ? [] : outRows.slice(0, FREE_ROWS);
       nextOff = null;
