@@ -602,6 +602,8 @@ async function grantedFetch(q, from, to, warnings) {
   const statusFilter = !!c.fin; // only authorities that became ACTIVE in the range
   (list || []).forEach((r) => {
     if (!/^MC/i.test(String(r[c.dock] || ''))) return;
+    // 8-digit "MC" numbers (e.g. MC99140341) are temporary numbers of applications that are still PENDING, not granted authority
+    if (stripZeros(r[c.dock]).length > 7) return;
     if (c.type && /broker|forwarder/i.test(String(r[c.type] || ''))) return;
     if (c.fin && statusFilter) {
       const sv = String(r[c.fin] || '');
@@ -616,7 +618,7 @@ async function grantedFetch(q, from, to, warnings) {
   const nums = Object.keys(mc).map(mcNum).filter((n) => n > 0).sort((a, b) => a - b);
   if (nums.length) {
     const ref = nums[Math.min(nums.length - 1, Math.floor(nums.length * 0.98))];
-    const minMc = ref - 80000;
+    const minMc = ref - 150000;
     let oldN = 0;
     Object.keys(mc).forEach((d) => { if (mcNum(d) < minMc) { delete mc[d]; oldN++; } });
     if (oldN) warnings.push(oldN + ' purani MC (MC number ' + minMc + ' se kam, sirf status refresh / reinstated) hata di gayi.');
