@@ -1,14 +1,17 @@
-// Bulk carrier search from the FMCSA Company Census File (free, no key).
+// Bulk carrier search from YOUR Supabase 'census' table (imported from the FMCSA Company Census File).
+// Needs in Vercel: SUPABASE_URL, SUPABASE_SERVICE_KEY (secret key), SUPABASE_ANON_KEY (for login).
 // GET /api/bulk?mode=mc&from=500000&to=505000
 // GET /api/bulk?mode=date&from=2026-11-05&to=2026-11-10
+// GET /api/bulk?mode=granted&from=2026-12-02&to=2026-12-09
 // Optional: min, max (power units), equip=Big Equipment|Power Only|Box Truck|Multi Trucks,
 //           cargo=General Freight|Household Goods, match=any|all, auth=active|inactive, offset
-// Debug:    /api/bulk?debug=1
+// Debug:    /api/bulk?debug=1   /api/bulk?debug=granted   /api/bulk?debug=live
 const DATASET = 'az4n-8mr2';
 const CENSUS = 'https://data.transportation.gov/resource/' + DATASET + '.json';
 const META = 'https://data.transportation.gov/api/views/' + DATASET + '.json';
 const PAGE = 1000;
 const FREE_ROWS = 25;
+const FREE_FETCHES = parseInt(process.env.FREE_FETCHES || '3', 10); // free trial: number of carrier fetches
 
 const CARGO = {
   'General Freight': 'genfreight',
@@ -37,54 +40,85 @@ const tokenHeaders = () => {
   return t && !tokenBad ? { 'X-App-Token': t } : {};
 };
 
-async function soda(params, ms, tries) {
-  const qs = Object.keys(params)
-    .map((k) => encodeURIComponent(k) + '=' + encodeURIComponent(params[k]))
-    .join('&');
-  const maxTries = tries || 4;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const qsOf = (params) => Object.keys(params)
+  .map((k) => encodeURIComponent(k) + '=' + encodeURIComponent(params[k]))
+  .join('&');
+
+// At most 2 Socrata requests at the same time per function instance (keeps us under the rate limit)
+let gateActive = 0;
+const gateQ = [];
+function gate(fn) {
+  return new Promise((resolve, reject) => {
+    const run = () => {
+      gateActive++;
+      fn().then(resolve, reject).finally(() => {
+        gateActive--;
+        const nx = gateQ.shift();
+        if (nx) nx();
+      });
+    };
+    if (gateActive < 2) run(); else gateQ.push(run);
+  });
+}
+
+// After a 429 every request in this instance waits (shared cool-down)
+let coolUntil = 0;
+async function socrata(url, ms, tries, label) {
+  const max = tries || 4;
+  const deadline = Date.now() + 22000; // give up fast: the page retries and shows progress itself
   let r;
-  for (let i = 0; i < maxTries; i++) {
+  for (let i = 0; i < max; i++) {
+    const cool = coolUntil - Date.now();
+    if (cool > 0) await wait(Math.min(cool, 6000));
     try {
-      r = await fetch(CENSUS + '?' + qs, { signal: AbortSignal.timeout(ms || 20000), headers: tokenHeaders() });
+      r = await fetch(url, { signal: AbortSignal.timeout(Math.max(3000, Math.min(ms || 20000, deadline - Date.now()))), headers: tokenHeaders() });
     } catch (e) {
       // Socrata is slow on the first try (cold cache): the retry is usually much faster
-      if (i < maxTries - 1) { await new Promise((ok) => setTimeout(ok, 300)); continue; }
+      if (i < max - 1 && Date.now() < deadline) { await wait(300); continue; }
       throw new Error('Census server is slow right now (timeout). Please press Fetch again.');
     }
     if (r.status === 403 && !tokenBad && cleanToken()) { tokenBad = true; i--; continue; } // bad token: retry without it
     if (r.status !== 429 && r.status < 500) break;
-    await new Promise((ok) => setTimeout(ok, 600 * (i + 1) + Math.random() * 400)); // throttled: wait, then retry
+    let pause = 600 * (i + 1) + Math.random() * 400;
+    if (r.status === 429) {
+      // exponential back-off: ~2s, 4s, 8s, 8s ... (or whatever Socrata asks for in Retry-After)
+      const ra = Number(r.headers.get('retry-after'));
+      pause = Math.min(ra > 0 ? ra * 1000 : 1500 * Math.pow(2, i) + Math.random() * 500, 6000);
+      coolUntil = Date.now() + pause;
+    }
+    if (i < max - 1) {
+      if (Date.now() + pause > deadline) break;
+      await wait(pause);
+    }
   }
   if (!r.ok) {
+    if (r.status === 429) {
+      throw new Error('Census server is busy (429 too many requests). Please wait about 30 seconds and press Fetch again.' + (cleanToken() ? '' : ' Tip: add SOCRATA_APP_TOKEN in Vercel to avoid this.'));
+    }
     const t = await r.text().catch(() => '');
-    throw new Error('Census API status ' + r.status + (t ? ': ' + t.slice(0, 200) : ''));
+    throw new Error((label || 'Census') + ' API status ' + r.status + (t ? ': ' + t.slice(0, 200) : ''));
   }
   return r.json();
 }
 
-// SODA JSON leaves out null fields, so read the full column list from the dataset metadata.
-async function getKeys() {
-  if (keyCache && keyCache.length) return keyCache;
-  let keys = [];
-  try {
-    const r = await fetch(META, { signal: AbortSignal.timeout(6000) });
-    if (r.ok) {
-      const m = await r.json();
-      keys = (m.columns || []).map((c) => c.fieldName).filter((n) => n && n.charAt(0) !== ':');
-    }
-  } catch (e) { /* fall back to sampling */ }
-  if (!keys.length) {
-    const set = {};
-    const batches = await Promise.all([
-      soda({ $limit: 200 }).catch(() => []),
-      soda({ $limit: 200, $where: 'docket1 IS NOT NULL' }).catch(() => [])
-    ]);
-    batches.forEach((rows) => rows.forEach((row) => Object.keys(row).forEach((k) => { set[k] = 1; })));
-    keys = Object.keys(set);
-  }
-  keyCache = keys;
-  return keys;
+// Cache: the same query is answered from memory for 10 min (page load, retries and alerts no longer hit Socrata again).
+const qCache = {};      // url -> { t, data }
+const qInflight = {};   // url -> promise (identical requests at the same time share ONE call)
+const Q_TTL = 10 * 60 * 1000;
+function cached(url, ms, tries, label, ttl) {
+  const hit = qCache[url];
+  if (hit && Date.now() - hit.t < (ttl || Q_TTL)) return Promise.resolve(hit.data);
+  if (qInflight[url]) return qInflight[url];
+  const p = gate(() => socrata(url, ms, tries, label)).then((data) => {
+    if (Object.keys(qCache).length > 300) { for (const k in qCache) delete qCache[k]; }
+    qCache[url] = { t: Date.now(), data: data };
+    return data;
+  }).finally(() => { delete qInflight[url]; });
+  qInflight[url] = p;
+  return p;
 }
+const soda = (params, ms, tries, ttl) => cached(CENSUS + '?' + qsOf(params), ms, tries, 'Census', ttl);
 
 const yes = (v) => v != null && String(v).trim() !== '' && !/^(n|no|false|0)$/i.test(String(v).trim());
 const num = (v) => Number(String(v == null ? 0 : v).replace(/[^0-9.]/g, '')) || 0;
@@ -138,27 +172,14 @@ async function requireUser(req, res) {
 const MOTUS = 'https://data.transportation.gov/resource/inys-ebih.json';
 const MOTUS_META = 'https://data.transportation.gov/api/views/inys-ebih.json';
 let motusKeyCache = null;
+const authCache = {}; // dot -> { t, rows }
 
-async function sodaAt(base, params, ms) {
-  const qs = Object.keys(params)
-    .map((k) => encodeURIComponent(k) + '=' + encodeURIComponent(params[k]))
-    .join('&');
-  let r = await fetch(base + '?' + qs, { signal: AbortSignal.timeout(ms || 8000), headers: tokenHeaders() });
-  if (r.status === 403 && !tokenBad && cleanToken()) {
-    tokenBad = true;
-    r = await fetch(base + '?' + qs, { signal: AbortSignal.timeout(ms || 8000), headers: tokenHeaders() });
-  }
-  if (!r.ok) {
-    const t = await r.text().catch(() => '');
-    throw new Error('Motus API status ' + r.status + (t ? ': ' + t.slice(0, 150) : ''));
-  }
-  return r.json();
-}
+const sodaAt = (base, params, ms, tries) => cached(base + '?' + qsOf(params), ms, tries || 3, 'Motus');
 
 async function getMotusKeys() {
   if (motusKeyCache && motusKeyCache.length) return motusKeyCache;
   try {
-    const r = await fetch(MOTUS_META, { signal: AbortSignal.timeout(5000) });
+    const r = await fetch(MOTUS_META, { signal: AbortSignal.timeout(5000), headers: tokenHeaders() });
     if (r.ok) {
       const m = await r.json();
       const k = (m.columns || []).map((c) => c.fieldName).filter((n) => n && n.charAt(0) !== ':');
@@ -175,7 +196,7 @@ let insKeyCache = null;
 async function getInsKeys() {
   if (insKeyCache && insKeyCache.length) return insKeyCache;
   try {
-    const r = await fetch(INS_META, { signal: AbortSignal.timeout(5000) });
+    const r = await fetch(INS_META, { signal: AbortSignal.timeout(5000), headers: tokenHeaders() });
     if (r.ok) {
       const m = await r.json();
       const k = (m.columns || []).map((c) => c.fieldName).filter((n) => n && n.charAt(0) !== ':');
@@ -238,19 +259,32 @@ async function loadAuthority(dots, warnings) {
   }
   const select = [dotCol, 'docket_number', out.typeCol, out.statusCol].filter((k) => k && keys.indexOf(k) !== -1).join(',');
   const uniq = Array.from(new Set(dots.map(stripZeros).filter(Boolean)));
+  const now = Date.now();
+  const need = [];
+  uniq.forEach((d) => {
+    const hit = authCache[d];
+    if (hit && now - hit.t < 10 * 60 * 1000) out.map[d] = hit.rows;
+    else need.push(d);
+  });
   const groups = [];
-  for (let i = 0; i < uniq.length; i += 120) groups.push(uniq.slice(i, i + 120));
+  for (let i = 0; i < need.length; i += 120) groups.push(need.slice(i, i + 120));
   try {
     const results = await Promise.all(groups.map((g) => {
       const vals = [];
       g.forEach((d) => { vals.push("'" + d + "'"); vals.push("'" + d.padStart(8, '0') + "'"); });
       return sodaAt(MOTUS, { $select: select, $where: dotCol + ' in (' + vals.join(',') + ')', $limit: 5000 }, 8000);
     }));
+    const fresh = {};
     results.forEach((rows) => rows.forEach((r) => {
       const k = stripZeros(r[dotCol]);
       if (!k) return;
-      (out.map[k] = out.map[k] || []).push(r);
+      (fresh[k] = fresh[k] || []).push(r);
     }));
+    Object.keys(fresh).forEach((k) => {
+      out.map[k] = fresh[k];
+      if (Object.keys(authCache).length > 5000) { for (const x in authCache) delete authCache[x]; }
+      authCache[k] = { t: now, rows: fresh[k] };
+    });
     out.ok = Object.keys(out.map).length > 0;
     if (!out.ok) warnings.push('No authority rows found in Motus Carrier dataset for these carriers, authority not shown.');
   } catch (e) {
@@ -279,20 +313,417 @@ function statusOf(list, mcDigits, statusCol, typeCol) {
   return a ? 'Active' : p ? 'Pending' : i ? 'Inactive' : 'Unknown';
 }
 
-// Equipment label worked out from the fleet counts in the Census file
-function equipmentOf(tractors, trucks, trailers, units) {
-  if (tractors > 0 && trailers > 0) return 'Big Equipment';
-  if (tractors > 0) return 'Power Only';
-  if (trucks > 1) return 'Multi Trucks';
-  if (trucks === 1) return 'Box Truck';
-  if (units > 1) return 'Multi Trucks';
-  if (units === 1) return 'Box Truck';
-  return 'Unknown';
+
+// ================= Census data now comes from YOUR Supabase "census" table =================
+const SB_URL = () => String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SB_KEY = () => String(process.env.SUPABASE_SERVICE_KEY || '').replace(/["'\s]/g, '');
+const EQUIP_OK = ['Big Equipment', 'Power Only', 'Box Truck', 'Multi Trucks', 'Unknown'];
+const SELECT = 'dot_number,legal_name,dba_name,phone,cell_phone,email,officer,power_units,drivers,tractors,trucks,trailers,equipment,cargo,city,state,add_date,mc_n,safety,crashes';
+
+async function sb(path, opts) {
+  const key = SB_KEY();
+  if (!SB_URL() || !key) throw new Error('SUPABASE_URL / SUPABASE_SERVICE_KEY are not set in Vercel.');
+  const o = opts || {};
+  let r;
+  for (let i = 0; i < 3; i++) {
+    try {
+      r = await fetch(SB_URL() + '/rest/v1/' + path, {
+        headers: Object.assign({ apikey: key, Authorization: 'Bearer ' + key }, o.headers || {}),
+        signal: AbortSignal.timeout(o.ms || 25000)
+      });
+    } catch (e) {
+      if (i < 2) { await wait(400); continue; }
+      throw new Error('Database is slow right now (timeout). Please press Fetch again.');
+    }
+    if (r.status < 500) break;
+    await wait(500 * (i + 1));
+  }
+  if (!r.ok) {
+    const t = await r.text().catch(() => '');
+    throw new Error('Census database error ' + r.status + (t ? ': ' + t.slice(0, 200) : ''));
+  }
+  return r;
+}
+
+// Free-trial counter (profiles.free_fetches). Fails open if the column is missing.
+async function freeUsed(uid) {
+  try {
+    const r = await sb('profiles?id=eq.' + encodeURIComponent(uid) + '&select=free_fetches');
+    const rows = await r.json();
+    return rows && rows[0] ? (parseInt(rows[0].free_fetches, 10) || 0) : 0;
+  } catch (e) { return 0; }
+}
+async function freeBump(uid, n) {
+  try {
+    const key = SB_KEY();
+    await fetch(SB_URL() + '/rest/v1/profiles?id=eq.' + encodeURIComponent(uid), {
+      method: 'PATCH',
+      headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ free_fetches: n }),
+      signal: AbortSignal.timeout(8000)
+    });
+  } catch (e) { /* ignore */ }
+}
+
+// Builds the filter part of the query (everything except paging)
+function censusFilter(q, mode, f, t, from, to) {
+  const p = [];
+  if (mode === 'mc') {
+    p.push('mc_n=gte.' + f, 'mc_n=lte.' + t);
+  } else if (mode === 'granted') {
+    /* dates come from the authority history, not from add_date */
+  } else {
+    p.push('add_date=gte.' + from, 'add_date=lt.' + nextDay(to));
+    // New carriers have no MC in the census file yet (it is resolved from the authority data below), so only older ranges require mc_n
+    if (to < new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10)) p.push('mc_n=not.is.null');
+  }
+  const stList = String(q.state || '').toUpperCase().split(/[^A-Z]+/).filter((x) => x.length === 2);
+  p.push('state=in.(' + only48(stList).join(',') + ')');
+  const cityQ = String(q.city || '').toUpperCase().replace(/[^A-Z0-9 .\-]/g, '').trim();
+  if (cityQ) p.push('city=ilike.' + encodeURIComponent('*' + cityQ + '*'));
+  if (q.hasemail === '1') p.push('email=not.is.null');
+  if (q.hasphone === '1') p.push('or=' + encodeURIComponent('(phone.not.is.null,cell_phone.not.is.null)'));
+  const minU = parseInt(q.min, 10) || 0, maxU = parseInt(q.max, 10) || 0;
+  if (minU) p.push('power_units=gte.' + minU);
+  if (maxU) p.push('power_units=lte.' + maxU);
+  const eq = String(q.equip || '').split('|').filter((x) => EQUIP_OK.indexOf(x) !== -1);
+  if (eq.length) p.push('equipment=in.(' + eq.map((x) => encodeURIComponent('"' + x + '"')).join(',') + ')');
+  const cg = String(q.cargo || '').split('|').filter((x) => CARGO[x]);
+  if (cg.length) {
+    const arr = '{' + cg.map((x) => '"' + x + '"').join(',') + '}';
+    p.push('cargo=' + (q.match === 'all' ? 'cs.' : 'ov.') + encodeURIComponent(arr));
+  }
+  return p.join('&');
+}
+
+const rowOut = (c) => ({
+  dot: String(c.dot_number),
+  mc: c.mc_n ? 'MC' + c.mc_n : '',
+  name: c.legal_name || c.dba_name || '',
+  dba: c.dba_name || '',
+  phone: fmtPhone(c.phone),
+  cellPhone: fmtPhone(c.cell_phone),
+  email: (c.email || '').toLowerCase(),
+  officer: c.officer || '',
+  powerUnits: c.power_units || 0,
+  drivers: c.drivers || 0,
+  tractors: c.tractors || 0,
+  straightTrucks: c.trucks || 0,
+  trailers: c.trailers || 0,
+  equipment: c.equipment || 'Unknown',
+  cargo: c.cargo || [],
+  city: c.city || '',
+  state: c.state || '',
+  addDate: day(c.add_date),
+  safety: c.safety || '',
+  crashes: c.crashes == null ? '' : c.crashes
+});
+
+// Only the 48 contiguous US states (no Alaska, Hawaii, DC, territories, Canada or Mexico)
+const L48 = ['AL','AR','AZ','CA','CO','CT','DE','FL','GA','IA','ID','IL','IN','KS','KY','LA','MA','MD','ME','MI','MN','MO','MS','MT','NC','ND','NE','NH','NJ','NM','NV','NY','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VA','VT','WA','WI','WV','WY'];
+function only48(list) { const k = (list || []).filter((x) => L48.indexOf(x) > -1); return list && list.length ? (k.length ? k : ['ZZ']) : L48; }
+
+// ---- Live top-up: carriers added to FMCSA AFTER the newest date in your Supabase census table ----
+let liveKeysCache = null;
+
+// ---- Live FMCSA census rows -> same shape as your saved table, incl. truck type (equipment) and cargo ----
+function liveMapper(keys) {
+  const col = (re) => (keys.find((x) => re.test(x.k)) || {}).k || '';
+  const m = {
+    dot: col(/^dot_number$/), name: col(/^legal_name$/), dba: col(/^dba_name$/), ph: col(/^(phone|telephone)$/), cell: col(/^cell_phone$/),
+    em: col(/^email_address$/), off: col(/^company_officer_1$/), pu: col(/^(power_units|nbr_power_unit)$/), dr: col(/^(total_drivers|driver_total)$/),
+    city: col(/^phy_city$/), st: col(/^phy_state$/), add: col(/^add_date$/),
+    trk: col(/^(truck_units|owntruck|straight_trucks?)$/), trc: col(/^(tractor_units|owntract|tractors?)$/), trl: col(/^(trailer_units|owntrail|trailers?)$/)
+  };
+  const cg = [];
+  Object.keys(CARGO).forEach((label) => { const k = col(new RegExp('^crgo_' + CARGO[label] + '$', 'i')); if (k) cg.push([label, k]); });
+  const yes = (v) => { const s = String(v == null ? '' : v).trim().toUpperCase(); return !!s && s !== 'N' && s !== '0' && s !== 'NO' && s !== 'FALSE'; };
+  // Truck type from the unit counts (estimated): tractors+trucks = Multi Trucks; tractors with trailers = Big Equipment; tractors only = Power Only; straight trucks = Box Truck
+  function equip(tractors, trucks, trailers, units) {
+    if (!tractors && !trucks && !units) return 'Unknown';
+    if (!m.trc && !m.trk) return 'Unknown';
+    if (tractors > 0 && trucks > 0) return 'Multi Trucks';
+    if (tractors > 0) return !m.trl || trailers > 0 ? 'Big Equipment' : 'Power Only';
+    if (trucks > 0) return trucks >= 2 ? 'Multi Trucks' : 'Box Truck';
+    return 'Unknown';
+  }
+  return {
+    cols: m,
+    row(c) {
+      const dot = stripZeros(c[m.dot]);
+      const pu = num(c[m.pu]);
+      let trucks = m.trk ? num(c[m.trk]) : 0;
+      let tractors = m.trc ? num(c[m.trc]) : 0;
+      if (!m.trc && m.trk && pu > trucks) tractors = pu - trucks;   // census only gives power units + trucks: the rest are tractors
+      else if (!m.trk && m.trc && pu > tractors) trucks = pu - tractors;   // census only gives power units + tractors: the rest are straight trucks
+      const trailers = m.trl ? num(c[m.trl]) : 0;
+      return {
+        dot: dot, mc: '', name: c[m.name] || c[m.dba] || '', dba: c[m.dba] || '', phone: fmtPhone(c[m.ph]), cellPhone: fmtPhone(c[m.cell]),
+        email: String(c[m.em] || '').toLowerCase(), officer: c[m.off] || '', powerUnits: pu, drivers: num(c[m.dr]),
+        tractors: tractors, straightTrucks: trucks, trailers: trailers, equipment: equip(tractors, trucks, trailers, pu),
+        cargo: cg.filter((x) => yes(c[x[1]])).map((x) => x[0]), city: c[m.city] || '', state: c[m.st] || '',
+        addDate: m.add ? day(c[m.add]) : '', safety: '', crashes: '', live: true
+      };
+    },
+    // equipment / cargo filters for live rows (a row whose type is Unknown is kept)
+    pass(row, q) {
+      const eq = String(q.equip || '').split('|').filter((x) => EQUIP_OK.indexOf(x) !== -1);
+      if (eq.length && row.equipment !== 'Unknown' && eq.indexOf(row.equipment) === -1) return false;
+      const want = String(q.cargo || '').split('|').filter((x) => CARGO[x]);
+      if (want.length && cg.length) {
+        const has = want.filter((x) => row.cargo.indexOf(x) !== -1).length;
+        if (q.match === 'all' ? has < want.length : has === 0) return false;
+      }
+      return true;
+    }
+  };
+}
+
+async function liveKeys() {
+  // never keep an empty list in the cache (a failed/throttled request would break every later request)
+  if (liveKeysCache && liveKeysCache.length) return liveKeysCache;
+  const r = await fetch(META, { signal: AbortSignal.timeout(6000), headers: tokenHeaders() });
+  const j = await r.json();
+  const k = (j.columns || []).map((c) => ({ k: c.fieldName, t: c.dataTypeName })).filter((c) => c.k && c.k.charAt(0) !== ':');
+  if (k.length) liveKeysCache = k;
+  return k;
+}
+async function liveTopUp(q, from, to, have, warnings) {
+  const hasEqCg = !!(String(q.equip || '') || String(q.cargo || ''));
+  const r0 = await sb('census?select=add_date&add_date=not.is.null&order=add_date.desc&limit=1');
+  const a0 = await r0.json();
+  const latest = a0 && a0[0] ? day(a0[0].add_date) : '';
+  if (latest && latest >= to) return [];
+  const start = latest && latest >= from ? nextDay(latest) : from;
+  if (start > to) return [];
+  const keys = await liveKeys();
+  const col = (re) => (keys.find((x) => re.test(x.k)) || {}).k || '';
+  const cAdd = keys.find((x) => x.k === 'add_date');
+  if (!cAdd) return [];
+  const cDot = col(/^dot_number$/), cName = col(/^legal_name$/), cDba = col(/^dba_name$/), cPh = col(/^(phone|telephone)$/), cCell = col(/^cell_phone$/),
+    cEm = col(/^email_address$/), cOff = col(/^company_officer_1$/), cPu = col(/^(power_units|nbr_power_unit)$/), cDr = col(/^(total_drivers|driver_total)$/),
+    cCity = col(/^phy_city$/), cSt = col(/^phy_state$/), cDock = col(/^docket1$/), cPre = col(/^docket1prefix$/);
+  if (!cDot) return [];
+  const fmt = (iso) => (cAdd.t === 'text' ? iso.replace(/-/g, '') : iso + 'T00:00:00');
+  let where = 'add_date >= \'' + fmt(start) + '\' AND add_date < \'' + fmt(nextDay(to)) + '\'';
+  const stList = String(q.state || '').toUpperCase().split(/[^A-Z]+/).filter((x) => x.length === 2);
+  if (cSt) where += ' AND ' + cSt + ' in (' + only48(stList).map((x) => "'" + x + "'").join(',') + ')';
+  // Page through every newer carrier (a 3-week gap is thousands of rows; the old single page of 2000 cut off the newest days)
+  const list = [];
+  const t0 = Date.now();
+  for (let pg = 0; pg < 12; pg++) {
+    const part = await soda({ $where: where, $order: 'add_date ASC, ' + cDot + ' ASC', $limit: 1000, $offset: pg * 1000 }, 20000, 2);
+    (part || []).forEach((x) => list.push(x));
+    if (!part || part.length < 1000) break;
+    if (Date.now() - t0 > 40000) { warnings.push('Live FMCSA top-up stopped early (too many new carriers). Use a shorter date range.'); break; }
+  }
+  const seen = {}; (have || []).forEach((x) => { seen[String(x.dot_number)] = 1; });
+  const cityQ = String(q.city || '').toUpperCase().trim();
+  const minU = parseInt(q.min, 10) || 0, maxU = parseInt(q.max, 10) || 0;
+  const mp = liveMapper(keys);
+  const out = [];
+  (list || []).forEach((c) => {
+    const dot = String(c[cDot] || ''); if (!dot || seen[dot]) return;
+    if (cPre && c[cPre] && String(c[cPre]).toUpperCase() !== 'MC') return;
+    const row = mp.row(c);
+    row.dot = dot; row.mc = ''; row._d1 = cDock && c[cDock] ? stripZeros(c[cDock]) : '';
+    if (cityQ && String(row.city).toUpperCase().indexOf(cityQ) === -1) return;
+    if (q.hasemail === '1' && !row.email) return;
+    if (q.hasphone === '1' && !row.phone && !row.cellPhone) return;
+    if (minU && row.powerUnits < minU) return;
+    if (maxU && row.powerUnits > maxU) return;
+    if (!mp.pass(row, q)) return;
+    out.push(row);
+  });
+  if (out.length) warnings.push('Includes ' + out.length + ' newer carrier(s) loaded live from FMCSA (your saved census table is updated only up to ' + (latest || 'an earlier date') + ').');
+  return out;
+}
+
+// ---- Carriers whose MC authority was GRANTED in a date range (even if they were added to the census weeks ago) ----
+// Source: FMCSA "Motus AuthHist - All With History" (yu5v-wbh6).
+// Columns (confirmed with /api/bulk?debug=granted): docket_number, usdot_number, op_auth_type, op_auth_status, reason, status_change_date (text, YYYYMMDD)
+const AH = 'https://data.transportation.gov/resource/yu5v-wbh6.json';
+const AH_META = 'https://data.transportation.gov/api/views/yu5v-wbh6.json';
+const AH_FALLBACK = [
+  { k: 'docket_number', t: 'text' }, { k: 'usdot_number', t: 'text' },
+  { k: 'op_auth_type', t: 'text' }, { k: 'op_auth_status', t: 'text' },
+  { k: 'reason', t: 'text' }, { k: 'status_change_date', t: 'text' }
+];
+let ahKeysCache = null;
+async function ahKeys() {
+  // never cache an empty list; if the metadata request fails, use the known columns
+  if (ahKeysCache && ahKeysCache.length) return ahKeysCache;
+  try {
+    const r = await fetch(AH_META, { signal: AbortSignal.timeout(6000), headers: tokenHeaders() });
+    if (r.ok) {
+      const j = await r.json();
+      const k = (j.columns || []).map((c) => ({ k: c.fieldName, t: c.dataTypeName })).filter((c) => c.k && c.k.charAt(0) !== ':');
+      if (k.length) { ahKeysCache = k; return k; }
+    }
+  } catch (e) { /* use fallback */ }
+  return AH_FALLBACK;
+}
+function ahCols(keys) {
+  const one = (re) => (keys.find((x) => re.test(x.k)) || {});
+  const date = keys.find((x) => /status.*change.*date/i.test(x.k)) || keys.find((x) => /orig.*served.*date/i.test(x.k)) || keys.find((x) => /orig.*date/i.test(x.k)) || keys.find((x) => /grant.*date/i.test(x.k)) || {};
+  return {
+    dot: one(/^(usdot|us_dot|dot)(_number)?$/i).k || '',
+    dock: one(/^docket(_number)?$/i).k || '',
+    date: date.k || '', dateType: date.t || '',
+    type: (keys.find((x) => /(auth|license).*type|^type/i.test(x.k)) || {}).k || '',
+    reason: (keys.find((x) => /^reason$/i.test(x.k)) || {}).k || '',
+    fin: (keys.find((x) => /^op_auth_status$/i.test(x.k)) || keys.find((x) => /status/i.test(x.k) && !/date/i.test(x.k)) || keys.find((x) => /final/i.test(x.k) && !/date/i.test(x.k)) || {}).k || ''
+  };
+}
+async function grantedFetch(q, from, to, warnings) {
+  const keys = await ahKeys();
+  const c = ahCols(keys);
+  if (!c.dot || !c.dock || !c.date) throw new Error('Authority history columns not found. Open /api/bulk?debug=granted and send me the result.');
+  const fmt = (iso) => (c.dateType === 'text' ? iso.replace(/-/g, '') : iso + 'T00:00:00');
+  const where = c.date + " >= '" + fmt(from) + "' AND " + c.date + " < '" + fmt(nextDay(to)) + "'";
+  const select = [c.dot, c.dock, c.date, c.type, c.fin, c.reason].filter(Boolean).join(',');
+  // Only MC dockets, newest first, up to 3 pages of 5000 (a 7-day range is far below that)
+  // FMCSA marks every authority with a status + reason: 'Active | Granted' = newly granted, 'Active | Reinstated' = old carrier coming back
+  const gWhere = (c.fin && c.reason) ? where + ' AND upper(' + c.fin + ") = 'ACTIVE' AND upper(" + c.reason + ") = 'GRANTED'" : where;
+  const mcWhere = gWhere + ' AND ' + c.dock + " like 'MC%'";
+  const list = [];
+  let useMc = true, capped = false;
+  for (let pg = 0; pg < 3; pg++) {
+    let part;
+    try {
+      part = await sodaAt(AH, { $select: select, $where: useMc ? mcWhere : gWhere, $order: c.date + ' DESC', $limit: 5000, $offset: pg * 5000 }, 20000, 2);
+    } catch (e) {
+      if (useMc && pg === 0) { useMc = false; part = await sodaAt(AH, { $select: select, $where: gWhere, $order: c.date + ' DESC', $limit: 5000, $offset: 0 }, 20000, 2); }
+      else throw e;
+    }
+    (part || []).forEach((x) => list.push(x));
+    if (!part || part.length < 5000) break;
+    if (pg === 2) capped = true;
+  }
+  if (capped) warnings.push('Date range is very large, only the newest ' + list.length + ' authority records were checked. Use a shorter range (7 days) to see everything.');
+  const mc = {};
+  let reinN = 0;
+  const statusFilter = !!c.fin; // only authorities that became ACTIVE in the range
+  (list || []).forEach((r) => {
+    if (!/^MC/i.test(String(r[c.dock] || ''))) return;
+    if (c.type && /broker|forwarder/i.test(String(r[c.type] || ''))) return;
+    if (c.reason && !/^granted$/i.test(String(r[c.reason] || '').trim())) { reinN++; return; }
+    if (c.fin && !/^active$/i.test(String(r[c.fin] || '').trim())) return;
+    if (c.fin && statusFilter) {
+      const sv = String(r[c.fin] || '');
+      if (/inactive|revok|cancel|terminat|dismiss|withdraw|expire|pend/i.test(sv) || !/active|grant/i.test(sv)) return; // keep only rows where the authority became ACTIVE
+    }
+    const d = stripZeros(r[c.dot]); if (!d) return;
+    if (!mc[d]) mc[d] = { mc: String(r[c.dock]).toUpperCase().replace(/\s+/g, ''), date: day(r[c.date]) };
+  });
+  // Optional: &mcwin=100000 keeps only 7-digit MCs close to the newest 7-digit MC. Off by default: since Motus (May 2026) new MC numbers are random 8-digit numbers.
+  const win = parseInt(q.mcwin, 10) || 0;
+  if (win) {
+    const n7 = (d) => { const s = String(mc[d].mc).replace(/\D/g, ''); return s.length <= 7 ? parseInt(s, 10) || 0 : 0; };
+    const nums = Object.keys(mc).map(n7).filter((n) => n > 0).sort((a, b) => a - b);
+    if (nums.length) {
+      const minMc = nums[Math.min(nums.length - 1, Math.floor(nums.length * 0.98))] - win;
+      let oldN = 0;
+      Object.keys(mc).forEach((d) => { const n = n7(d); if (n && n < minMc) { delete mc[d]; oldN++; } });
+      if (oldN) warnings.push(oldN + ' purani 7-digit MC hata di gayi.');
+    }
+  }
+  let dots = Object.keys(mc).slice(0, 3000);
+
+// Reinstated carriers drop karo: jin ki authority range se PEHLE bhi Active reh chuki hai
+if (dots.length && c.fin) {
+  const old = {};
+  const grp = [];
+  for (let i = 0; i < dots.length; i += 150) grp.push(dots.slice(i, i + 150));
+  try {
+    const res2 = await Promise.all(grp.map((g) => {
+      const vals = [];
+      g.forEach((d) => { vals.push("'" + d + "'"); vals.push("'" + d.padStart(8, '0') + "'"); });
+      const w = c.dot + ' in (' + vals.join(',') + ') AND ' + c.date + " < '" + fmt(from) + "' AND upper(" + c.fin + ") like 'ACTIVE%'" + (c.type ? ' AND ' + c.type + " not like '%BROKER%'" : '');
+      return sodaAt(AH, { $select: c.dot, $where: w, $group: c.dot, $limit: 5000 }, 20000, 2);
+    }));
+    res2.forEach((rows) => rows.forEach((r) => { old[stripZeros(r[c.dot])] = 1; }));
+    const before = dots.length;
+    dots = dots.filter((d) => !old[d]);
+    if (before !== dots.length) warnings.push((before - dots.length) + ' reinstated carrier(s) (purani MC, pehle bhi Active) hata diye gaye.');
+  } catch (e) { warnings.push('Reinstated check fail hua: ' + (e.message || e)); }
+}
+if (!dots.length) { warnings.push('No MC authority was granted in this date range.'); return { raw: [], live: [], mc: {} }; }
+  const filter = censusFilter(q, 'granted', '', '', from, to);
+  const chunks = [];
+  for (let i = 0; i < dots.length; i += 150) chunks.push(dots.slice(i, i + 150));
+  const parts = await Promise.all(chunks.map(async (g) => {
+    const r = await sb('census?select=' + SELECT + '&dot_number=in.(' + g.join(',') + ')&' + filter + '&limit=1000', { ms: 28000 });
+    return r.json();
+  }));
+  const raw = [].concat.apply([], parts);
+  const have = {}; raw.forEach((x) => { have[stripZeros(x.dot_number)] = 1; });
+  // carriers not in your saved table yet: load them live from the FMCSA census
+  const live = [];
+  const miss = dots.filter((d) => !have[d]);
+  if (miss.length) {
+    try {
+      const lk = await liveKeys();
+      const col = (re) => (lk.find((x) => re.test(x.k)) || {}).k || '';
+      const cDot = col(/^dot_number$/), cName = col(/^legal_name$/), cDba = col(/^dba_name$/), cPh = col(/^(phone|telephone)$/), cCell = col(/^cell_phone$/),
+        cEm = col(/^email_address$/), cOff = col(/^company_officer_1$/), cPu = col(/^(power_units|nbr_power_unit)$/), cDr = col(/^(total_drivers|driver_total)$/),
+        cCity = col(/^phy_city$/), cSt = col(/^phy_state$/), cAddD = col(/^add_date$/);
+      if (cDot) {
+        const stList = String(q.state || '').toUpperCase().split(/[^A-Z]+/).filter((x) => x.length === 2);
+        const allowed = only48(stList);
+        const cityQ = String(q.city || '').toUpperCase().trim();
+        const minU = parseInt(q.min, 10) || 0, maxU = parseInt(q.max, 10) || 0;
+        // Small batches, 2 at a time. One slow batch no longer throws away all the others; failed batches are tried once more.
+        let todo = [];
+        for (let i = 0; i < miss.length; i += 60) todo.push(miss.slice(i, i + 60));
+        const lp = [];
+        const t0 = Date.now();
+        for (let round = 0; round < 2 && todo.length; round++) {
+          const failed = [];
+          for (let i = 0; i < todo.length; i += 2) {
+            if (Date.now() - t0 > 30000) { failed.push.apply(failed, todo.slice(i)); break; }
+            const pair = todo.slice(i, i + 2);
+            await Promise.all(pair.map(async (g) => {
+              const vals = []; g.forEach((d) => { vals.push("'" + d + "'"); vals.push("'" + d.padStart(8, '0') + "'"); });
+              try {
+                lp.push(await soda({ $where: cDot + ' in (' + vals.join(',') + ')', $limit: 1000 }, 20000, 2));
+              } catch (e) { failed.push(g); }
+            }));
+          }
+          todo = failed;
+        }
+        const left = todo.reduce((n, g) => n + g.length, 0);
+        if (left) warnings.push(left + ' newer carrier(s) could not be loaded yet (FMCSA server is slow). The rest are shown. Press Fetch again to get the remaining ones.');
+        const mp = liveMapper(lk);
+        [].concat.apply([], lp).forEach((r) => {
+          const dot = stripZeros(r[cDot]); if (!dot) return;
+          const row = mp.row(r);
+          if (cSt && allowed.indexOf(String(row.state).toUpperCase()) === -1) return;
+          if (cityQ && String(row.city).toUpperCase().indexOf(cityQ) === -1) return;
+          if (q.hasemail === '1' && !row.email) return;
+          if (q.hasphone === '1' && !row.phone && !row.cellPhone) return;
+          if (minU && row.powerUnits < minU) return;
+          if (maxU && row.powerUnits > maxU) return;
+          if (!mp.pass(row, q)) return;
+          live.push(row);
+        });
+      }
+    } catch (e) { warnings.push('Live FMCSA lookup for newer carriers failed: ' + (e.message || e)); }
+  }
+  return { raw: raw, live: live, mc: mc };
 }
 
 module.exports = async (req, res) => {
   try {
-    // Authority is looked up separately and in the background, so the carrier list shows up right away.
+    if (req.query.mode === 'ping') {
+      const st = Date.now();
+      try {
+        const r = await sb('census?select=dot_number&limit=1');
+        return res.status(200).json({ ok: true, ms: Date.now() - st, sample: await r.json() });
+      } catch (e) { return res.status(200).json({ ok: false, error: e.message }); }
+    }
+
+    // Authority status (still from FMCSA Motus data, small requests, loaded in the background by the page)
     if (req.query.mode === 'auth') {
       const who0 = await requireUser(req, res);
       if (who0 === null) return;
@@ -339,27 +770,54 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ins: out1, warnings: warn1 });
     }
 
-    // Newest add_date in the Census file (used by the New carriers button and alerts)
+    // Newest add_date in your census table
     if (req.query.mode === 'latest') {
       const who3 = await requireUser(req, res);
       if (who3 === null) return;
-      const lr = await soda({ $select: 'max(add_date)' }).catch(() => []);
-      const lv = lr && lr[0] ? Object.values(lr[0])[0] : '';
-      res.setHeader('Cache-Control', 'no-store');
+      const r = await sb('census?select=add_date&add_date=not.is.null&order=add_date.desc&limit=1');
+      const rows = await r.json();
+      const lv = rows && rows[0] ? rows[0].add_date : '';
+      res.setHeader('Cache-Control', lv ? 'private, max-age=3600' : 'no-store');
       return res.status(200).json({ latest: day(lv) });
     }
 
-    const keys = await getKeys();
-    const has = (k) => keys.indexOf(k) !== -1;
-
-    if (req.query.debug) {
-      const sample = await soda({ $limit: 1, $where: 'email_address IS NOT NULL' }).catch(() => []);
-      const motusColumns = await getMotusKeys();
-      const motusSample = await sodaAt(MOTUS, { $limit: 2 }, 6000).catch((e) => String(e.message || e));
-      return res.status(200).json({ columnCount: keys.length, columns: keys, sample: sample[0] || null, motusColumns: motusColumns, motusSample: motusSample, insColumns: await getInsKeys(), insSample: await sodaAt(INS, { $limit: 2 }, 6000).catch((e) => String(e.message || e)) });
+    if (req.query.debug === 'granted') {
+      const keys = await ahKeys();
+      const c = ahCols(keys);
+      let sample = null;
+      try { sample = await sodaAt(AH, { $limit: 3 }, 20000, 2); } catch (e) { sample = String(e.message || e); }
+      let stats = null;
+      try {
+        const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to || '')) ? req.query.to : new Date().toISOString().slice(0, 10);
+        const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || '')) ? req.query.from : new Date(Date.parse(to + 'T00:00:00Z') - 7 * 86400000).toISOString().slice(0, 10);
+        const fmt = (iso) => (c.dateType === 'text' ? iso.replace(/-/g, '') : iso + 'T00:00:00');
+        const list = await sodaAt(AH, { $select: [c.dot, c.dock, c.date, c.type, c.fin, c.reason].filter(Boolean).join(','), $where: c.date + " >= '" + fmt(from) + "' AND " + c.date + " < '" + fmt(nextDay(to)) + "' AND " + c.dock + " like 'MC%'", $limit: 5000 }, 25000, 2);
+        const byStatusReason = {}, hist = {}; let eight = 0;
+        (list || []).forEach((r) => {
+          const k = [r[c.fin], r[c.reason]].join(' | '); byStatusReason[k] = (byStatusReason[k] || 0) + 1;
+          const n = parseInt(String(r[c.dock]).replace(/\D/g, ''), 10) || 0;
+          if (String(n).length > 7) { eight++; return; }
+          const bk = Math.floor(n / 25000) * 25000; hist[bk] = (hist[bk] || 0) + 1;
+        });
+        stats = { from: from, to: to, rows: (list || []).length, eightDigitTemporary: eight, byStatusAndReason: byStatusReason, mcNumberHistogram25k: hist };
+      } catch (e) { stats = String(e.message || e); }
+      return res.status(200).json({ columns: keys, picked: c, sample: sample, stats: stats });
     }
 
-    // Login check (only enforced once SUPABASE_URL and SUPABASE_ANON_KEY are set in Vercel)
+    if (req.query.debug === 'live') {
+      const keys = await liveKeys();
+      const cAdd = keys.find((x) => x.k === 'add_date');
+      const rows = await soda({ $order: 'add_date DESC', $limit: 3 }, 20000, 2, 60000);
+      const r0 = await sb('census?select=add_date&add_date=not.is.null&order=add_date.desc&limit=1');
+      const a0 = await r0.json();
+      return res.status(200).json({ liveColumns: keys.map((x) => x.k), supabaseLatest: a0 && a0[0] ? a0[0].add_date : null, fmcsaAddDateType: cAdd ? cAdd.t : null, fmcsaNewest: (rows || []).map((x) => ({ dot: x.dot_number, add_date: x.add_date })) });
+    }
+
+    if (req.query.debug) {
+      const r = await sb('census?select=' + SELECT + '&limit=1');
+      return res.status(200).json({ source: 'supabase census table', sample: (await r.json())[0] || null });
+    }
+
     const who = await requireUser(req, res);
     if (who === null) return;
     const isPro = who === true || !!who._pro;
@@ -369,205 +827,95 @@ module.exports = async (req, res) => {
     const to = String(req.query.to || '').trim();
     const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
     const warnings = [];
-    const stList = String(req.query.state || '').toUpperCase().split(/[^A-Z]+/).filter((x) => x.length === 2);
-    const cityQ = String(req.query.city || '').toUpperCase().replace(/[^A-Z0-9 .\-]/g, '').trim();
-    const needEmail = req.query.hasemail === '1';
-    const needPhone = req.query.hasphone === '1';
-
-    let f = '', t = '';
-    let order = 'dot_number';
-
-    function buildWhere(useLen) {
-      const where = [];
-      if (has('status_code')) where.push("status_code='A'");
-      if (mode === 'mc') {
-        const parts = [];
-        [1, 2, 3].forEach((n) => {
-          const nk = 'docket' + n;
-          if (!has(nk)) return;
-          const pk = nk + 'prefix';
-          parts.push('(' + (has(pk) ? pk + "='MC' AND " : '') + nk + " >= '" + f + "' AND " + nk + " <= '" + t + "'" +
-            (useLen ? ' AND ' + nk + " like '" + '_'.repeat(f.length) + "'" : '') + ')');
-        });
-        where.push('(' + parts.join(' OR ') + ')');
-      } else {
-        where.push("add_date >= '" + from + "' AND add_date < '" + nextDay(to) + "'");
-      }
-      if (stList.length && has('phy_state')) where.push('phy_state in (' + stList.map((x) => "'" + x + "'").join(',') + ')');
-      if (cityQ && has('phy_city')) where.push("upper(phy_city) like '%" + cityQ + "%'");
-      if (needEmail && has('email_address')) where.push('email_address IS NOT NULL');
-      if (needPhone && has('phone')) where.push(has('cell_phone') ? '(phone IS NOT NULL OR cell_phone IS NOT NULL)' : 'phone IS NOT NULL');
-      return where.join(' AND ');
-    }
+    let f = '', t = '', order = 'mc_n.asc,dot_number.asc';
 
     if (mode === 'mc') {
       f = from.replace(/\D/g, '');
       t = to.replace(/\D/g, '');
       if (!f || !t) return res.status(400).json({ error: 'Enter both From and To MC numbers' });
-      if (f.length !== t.length) return res.status(400).json({ error: 'From and To must have the same number of digits (e.g. 500000 to 505000)' });
-      if (t < f) return res.status(400).json({ error: 'To must be bigger than From' });
-      if (!has('docket1')) return res.status(500).json({ error: 'No docket (MC) column in Census file. Open /api/bulk?debug=1' });
-      order = 'docket1,dot_number';
+      if (Number(t) < Number(f)) return res.status(400).json({ error: 'To must be bigger than From' });
     } else {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
         return res.status(400).json({ error: 'Use YYYY-MM-DD dates' });
       }
-      if (!has('add_date')) return res.status(500).json({ error: 'No add_date column in Census file' });
-      order = 'add_date,dot_number';
+      order = 'add_date.asc,dot_number.asc';
     }
 
-    // Only ask Census for the columns we actually use: far smaller download, much faster.
-    const sel = keys.filter((k) =>
-      /^(dot_number|legal_name|dba_name|phone|cell_phone|email_address|company_officer_1|power_units|total_drivers|phy_city|phy_state|add_date|status_code|docket[123](prefix)?)$/.test(k) ||
-      /^(crgo|cargo)/i.test(k) || /^(own|trm|trp)(tract|truck|trail)/i.test(k) || /(safety.*rating|^rating$|crash)/i.test(k)
-    ).join(',');
-    async function getPage(where, off) {
-      const p = { $where: where, $order: order, $limit: PAGE, $offset: off };
-      if (sel) p.$select = sel;
-      try { return await soda(p); }
-      catch (e) { if (!sel) throw e; delete p.$select; return await soda(p); }
-    }
-    async function getCount(where) {
-      try {
-        const r = await soda({ $select: 'count(*)', $where: where }, 12000, 1);
-        const n = parseInt(r && r[0] ? Object.values(r[0])[0] : '', 10);
-        return isFinite(n) ? n : null;
-      } catch (e) { return null; }
+    // Free trial: only FREE_FETCHES carrier fetches, then the page shows the upgrade popup
+    let freeN = null;
+    if (!isPro && offset === 0) {
+      freeN = await freeUsed(who.id);
+      if (freeN >= FREE_FETCHES) {
+        return res.status(402).json({ error: 'Your free trial is over (' + FREE_FETCHES + ' searches used). Please upgrade to the Paid plan to continue.', upgrade: true, freeUsed: freeN, freeLimit: FREE_FETCHES });
+      }
     }
 
-    // On the first request also ask how many records match in total, so the page can fetch all the rest in parallel.
-    let raw, total = null, plain = req.query.plain === '1' || mode !== 'mc';
-    if (!plain) {
-      // MC mode: ask Census for exact-length MCs only; if that filter is not accepted, fall back to plain.
-      const wLen = buildWhere(true);
-      try {
-        const jobs = [getPage(wLen, offset)];
-        if (offset === 0) jobs.push(getCount(wLen));
-        const out = await Promise.all(jobs);
-        raw = out[0];
-        total = out.length > 1 ? out[1] : null;
-        if (!raw.length && offset === 0) plain = true;
-      } catch (e) { plain = true; }
+    let raw, total = null, liveRows = [], gMc = null;
+    if (mode === 'granted') {
+      let g = { raw: [], live: [], mc: {} };
+      if (offset === 0) {
+        try { g = await grantedFetch(req.query, from, to, warnings); } catch (e) { warnings.push('Authority-granted lookup failed: ' + (e.message || e)); }
+      }
+      raw = g.raw; liveRows = g.live; gMc = g.mc;
+      total = offset === 0 ? raw.length + liveRows.length : null;
+    } else {
+      const filter = censusFilter(req.query, mode, f, t, from, to);
+      const url = 'census?select=' + SELECT + '&' + filter + '&order=' + order + '&limit=' + PAGE + '&offset=' + offset;
+      const headers = offset === 0 ? { Prefer: 'count=exact' } : {};
+      const r = await sb(url, { headers: headers, ms: 28000 });
+      raw = await r.json();
+      if (offset === 0) {
+        const cr = String(r.headers.get('content-range') || '');
+        const n = parseInt(cr.split('/')[1], 10);
+        total = isFinite(n) ? n : null;
+      }
+      if (mode === 'date' && offset === 0) {
+        try { liveRows = await liveTopUp(req.query, from, to, raw, warnings); } catch (e) { warnings.push('Live FMCSA top-up failed: ' + (e.message || e)); }
+        if (total != null) total += liveRows.length;
+      }
     }
-    if (plain) {
-      const wPlain = buildWhere(false);
-      const jobs = [getPage(wPlain, offset)];
-      if (offset === 0) jobs.push(getCount(wPlain));
-      const out = await Promise.all(jobs);
-      raw = out[0];
-      total = out.length > 1 ? out[1] : null;
+    let rows = raw.map(rowOut).concat(liveRows);
+    if (gMc) rows.forEach((x) => { const g = gMc[stripZeros(x.dot)]; if (g) { if (!x.mc) x.mc = g.mc; x.granted = g.date; x.authority = 'Active'; } });
+    if (mode === 'date') {
+      const needMc = rows.filter((x) => !x.mc);
+      if (needMc.length) {
+        const au1 = await loadAuthority(needMc.map((x) => x.dot), warnings);
+        if (au1.ok) {
+          needMc.forEach((x) => {
+            const l = au1.map[stripZeros(x.dot)] || [];
+            const d = l.find((r) => /^MC/i.test(String(r.docket_number || '')));
+            if (d) x.mc = String(d.docket_number).toUpperCase();
+            else if (x._d1) x.mc = 'MC' + x._d1;
+          });
+          rows = rows.filter((x) => x.mc);
+          total = null;
+        } else {
+          rows.forEach((x) => { if (!x.mc && x._d1) x.mc = 'MC' + x._d1; });
+          warnings.push('MC numbers of new carriers could not be loaded right now, so carriers without MC are shown. Press Fetch again in a minute.');
+        }
+      }
     }
-
-    // Post filters
-    const minUnits = parseInt(req.query.min, 10) || 0;
-    const maxUnits = parseInt(req.query.max, 10) || 0;
-    const equipWanted = String(req.query.equip || '').split('|').filter(Boolean);
-    const wanted = String(req.query.cargo || '').split('|').filter(Boolean);
-    const match = req.query.match === 'all' ? 'all' : 'any';
-
-    const cargoKeys = keys.filter((k) => /^(crgo|cargo)/i.test(k));
-    const cargoCol = {};
-    Object.keys(CARGO).forEach((label) => {
-      const k = cargoKeys.find((x) => x.toLowerCase().indexOf(CARGO[label]) !== -1);
-      if (k) cargoCol[label] = k;
-    });
-    wanted.forEach((w) => {
-      if (!cargoCol[w]) warnings.push('Cargo "' + w + '" not found in Census, filter ignored.');
-    });
-    const wantedOk = wanted.filter((w) => cargoCol[w]);
-
-    const tractKeys = keys.filter((k) => /^(own|trm|trp)tract/i.test(k));
-    const truckKeys = keys.filter((k) => /^(own|trm|trp)truck/i.test(k));
-    const trailKeys = keys.filter((k) => /^(own|trm|trp)trail/i.test(k));
-    if (equipWanted.length && !tractKeys.length && !truckKeys.length) {
-      warnings.push('Fleet breakdown not found in Census, equipment filter ignored.');
-    }
-
-    const ratingKey = keys.find((k) => /^(safety_?rating|rating)$/i.test(k)) || keys.find((k) => /safety.*rating/i.test(k)) || '';
-    const crashAll = keys.filter((k) => /crash/i.test(k));
-    const crashKey = crashAll.find((k) => /total/i.test(k)) || '';
-
+    rows.forEach((x) => { delete x._d1; });
     const drop = { units: 0, equip: 0, cargo: 0, auth: 0 };
-    const rows = [];
-    raw.forEach((c) => {
-      // Only the MC that is inside the requested range
-      let mc = '';
-      if (mode === 'mc') {
-        for (let n = 1; n <= 3; n++) {
-          const d = String(c['docket' + n] || '').trim();
-          const p = String(c['docket' + n + 'prefix'] || 'MC').toUpperCase();
-          if (p === 'MC' && d.length === f.length && d >= f && d <= t) { mc = 'MC' + d; break; }
-        }
-        if (!mc) return;
-      } else {
-        for (let n = 1; n <= 3; n++) {
-          const d = String(c['docket' + n] || '').trim();
-          const p = String(c['docket' + n + 'prefix'] || 'MC').toUpperCase();
-          if (d && p === 'MC') { mc = 'MC' + d; break; }
-        }
-      }
-
-      const tractors = tractKeys.reduce((s, k) => s + num(c[k]), 0);
-      const trucks = truckKeys.reduce((s, k) => s + num(c[k]), 0);
-      const trailers = trailKeys.reduce((s, k) => s + num(c[k]), 0);
-      const units = num(c.power_units) || tractors + trucks;
-      if (units < minUnits || (maxUnits && units > maxUnits)) { drop.units++; return; }
-
-      const equipment = equipmentOf(tractors, trucks, trailers, units);
-      if (equipWanted.length && (tractKeys.length || truckKeys.length) && equipWanted.indexOf(equipment) === -1) { drop.equip++; return; }
-
-      const carried = Object.keys(cargoCol).filter((l) => yes(c[cargoCol[l]]));
-      if (wantedOk.length) {
-        const ok = match === 'all' ? wantedOk.every((w) => carried.indexOf(w) !== -1) : wantedOk.some((w) => carried.indexOf(w) !== -1);
-        if (!ok) { drop.cargo++; return; }
-      }
-
-      rows.push({
-        dot: c.dot_number,
-        mc: mc,
-        name: c.legal_name || c.dba_name || '',
-        dba: c.dba_name || '',
-        phone: fmtPhone(c.phone),
-        cellPhone: fmtPhone(c.cell_phone),
-        email: (c.email_address || '').toLowerCase(),
-        officer: c.company_officer_1 || '',
-        powerUnits: units,
-        drivers: num(c.total_drivers),
-        tractors: tractors,
-        straightTrucks: trucks,
-        trailers: trailers,
-        equipment: equipment,
-        cargo: carried,
-        city: c.phy_city || '',
-        state: c.phy_state || '',
-        addDate: day(c.add_date),
-        safety: ratingKey ? String(c[ratingKey] || '') : '',
-        crashes: crashAll.length ? (crashKey ? num(c[crashKey]) : crashAll.reduce((sum, k) => sum + num(c[k]), 0)) : ''
-      });
-    });
-
-    // Authority status per carrier
-    // Skipped here when no authority filter is chosen: the page asks for it afterwards (mode=auth), so rows appear much faster.
-    const authWanted = String(req.query.auth || '').toLowerCase();
     let outRows = rows;
+
+    // Authority filter (optional): only when the user picked Active / Inactive
+    const authWanted = String(req.query.auth || '').toLowerCase();
     if (authWanted || req.query.noauth !== '1') {
-      const au = await loadAuthority(rows.map((r) => r.dot), warnings);
-      rows.forEach((r) => {
-        const list = au.ok ? (au.map[stripZeros(r.dot)] || []) : [];
-        r.authority = list.length ? statusOf(list, stripZeros(r.mc), au.statusCol, au.typeCol) : 'Unknown';
-        if (!r.mc && list.length) {
-          const d = list.find((x) => /^MC/i.test(String(x.docket_number || '')));
-          if (d) r.mc = String(d.docket_number).toUpperCase();
-        }
+      const au = await loadAuthority(rows.map((x) => x.dot), warnings);
+      rows.forEach((x) => {
+        const list = au.ok ? (au.map[stripZeros(x.dot)] || []) : [];
+        x.authority = list.length ? statusOf(list, stripZeros(x.mc), au.statusCol, au.typeCol) : 'Unknown';
       });
       if (authWanted) {
-        if (au.ok) { outRows = rows.filter((r) => r.authority.toLowerCase() === authWanted); drop.auth = rows.length - outRows.length; }
+        if (au.ok) { outRows = rows.filter((x) => x.authority.toLowerCase() === authWanted); drop.auth = rows.length - outRows.length; }
         else if (rows.length) warnings.push('Authority filter ignored because authority data could not be loaded.');
       }
     }
 
-    if (mode === 'mc') outRows.sort((a, b) => a.mc.localeCompare(b.mc));
-    let nextOff = raw.length === PAGE ? offset + PAGE : null;
+    if (freeN !== null) { freeN++; await freeBump(who.id, freeN); }
+
+    let nextOff = mode === 'granted' ? null : (raw.length === PAGE ? offset + PAGE : null);
     if (!isPro) {
       outRows = offset > 0 ? [] : outRows.slice(0, FREE_ROWS);
       nextOff = null;
@@ -579,10 +927,12 @@ module.exports = async (req, res) => {
       rows: outRows,
       scanned: raw.length,
       total: isPro ? total : null,
-      plain: plain,
+      plain: true,
       pageSize: PAGE,
       dropped: drop,
       nextOffset: nextOff,
+      freeUsed: freeN,
+      freeLimit: isPro ? null : FREE_FETCHES,
       warnings: warnings
     });
   } catch (e) {
