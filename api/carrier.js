@@ -95,6 +95,29 @@ async function sodaAt(base, params, ms, tries, until) {
   return r.json();
 }
 
+// Backup: your own saved 'census' table in Supabase (no FMCSA rate limit). Returns a Census-shaped row, or null.
+async function savedRow(type, digits) {
+  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_KEY;
+  const n = Number(digits);
+  if (!url || !key || !n) return null;
+  try {
+    const sel = 'dot_number,legal_name,dba_name,phone,cell_phone,email,officer,power_units,drivers,city,state,add_date,mc_n,cargo';
+    const r = await fetch(url.replace(/\/+$/, '') + '/rest/v1/census?select=' + sel + '&' + (type === 'mc' ? 'mc_n' : 'dot_number') + '=eq.' + n + '&limit=1',
+      { headers: { apikey: key, Authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(2500) });
+    if (!r.ok) return null;
+    const x = (await r.json())[0];
+    if (!x) return null;
+    return {
+      dot_number: String(x.dot_number), legal_name: x.legal_name, dba_name: x.dba_name, phone: x.phone, cell_phone: x.cell_phone,
+      email_address: x.email, company_officer_1: x.officer, power_units: x.power_units, total_drivers: x.drivers,
+      phy_city: x.city, phy_state: x.state, add_date: x.add_date, docket1: x.mc_n ? String(x.mc_n) : '', docket1prefix: 'MC',
+      savedCargo: Array.isArray(x.cargo) ? x.cargo : []
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
 // Census row for one DOT number (used for the contact details on QCMobile results). Optional.
 async function census(dot) {
   try {
@@ -425,11 +448,17 @@ module.exports = async (req, res) => {
 
     // QCMobile has nothing (new carrier) -> fall back to the Census file
     if (!data || !data.content || (Array.isArray(data.content) && !data.content.length)) {
-      let cs = null;
-      if (type === 'mc') cs = await censusByMc(digits, until);
-      else if (type === 'dot') cs = await sodaAt(CENSUS, { $limit: 1, dot_number: digits }, 8000, 3, until).then((r) => r[0] || null);
+      let cs = null, censusErr = null;
+      const socUntil = until - 2000; // keep time for the saved-table backup
+      try {
+        if (type === 'mc') cs = await censusByMc(digits, socUntil);
+        else if (type === 'dot') cs = await sodaAt(CENSUS, { $limit: 1, dot_number: digits }, 6000, 3, socUntil).then((r) => r[0] || null);
+      } catch (e) { censusErr = e; }
+      if (!cs && (type === 'mc' || type === 'dot')) cs = await savedRow(type, digits);
+      if (!cs && censusErr) throw censusErr;
       if (cs) {
         const shaped = shapeFromCensus(cs);
+        if (cs.savedCargo) shaped.cargo = cs.savedCargo;
         const [au, ins] = await Promise.all([authorityFor(cs.dot_number, until), insuranceFor(shaped.mc, until)]);
         const anyActive = au && (au.common === 'Active' || au.contract === 'Active' || au.broker === 'Active');
         const anyInactive = au && (au.common === 'Inactive' || au.contract === 'Inactive' || au.broker === 'Inactive');
@@ -449,7 +478,7 @@ module.exports = async (req, res) => {
         if (ins && ins.bipdOnFile > 0 && !(shaped.insurance.bipdOnFile > 0)) shaped.insurance.bipdOnFile = ins.bipdOnFile;
         if (ins && (ins.insurer || ins.effective || ins.cancel)) shaped.insDetail = { insurer: ins.insurer, effective: ins.effective, cancel: ins.cancel };
         const payload = { results: [shaped] };
-        cacheSet(ck, payload);
+        if (!cs.savedCargo) cacheSet(ck, payload); // backup data is partial: fetch fresh next time
         res.setHeader('Cache-Control', 'no-store');
         return res.status(200).json(payload);
       }
