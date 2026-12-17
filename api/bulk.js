@@ -667,7 +667,7 @@ async function grantedFetch(q, from, to, warnings) {
   }
   let dots = Object.keys(mc).slice(0, 3000);
 
-// Reinstated carriers drop karo: jin ki authority range se PEHLE bhi Active reh chuki hai
+// Drop reinstated carriers: their authority was already Active BEFORE the selected range
 if (dots.length && c.fin) {
   const old = {};
   const grp = [];
@@ -682,8 +682,8 @@ if (dots.length && c.fin) {
     res2.forEach((rows) => rows.forEach((r) => { old[stripZeros(r[c.dot])] = 1; }));
     const before = dots.length;
     dots = dots.filter((d) => !old[d]);
-    if (before !== dots.length) warnings.push((before - dots.length) + ' reinstated carrier(s) (purani MC, pehle bhi Active) hata diye gaye.');
-  } catch (e) { warnings.push('Reinstated check fail hua: ' + (e.message || e)); }
+    if (before !== dots.length) warnings.push((before - dots.length) + ' reinstated carrier(s) (old MC, previously Active) removed.');
+  } catch (e) { warnings.push('Reinstated check failed: ' + (e.message || e)); }
 }
 if (!dots.length) { warnings.push('No MC authority was granted in this date range.'); return { raw: [], live: [], mc: {} }; }
   const filter = censusFilter(q, 'granted', '', '', from, to);
