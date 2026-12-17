@@ -1,4 +1,4 @@
-// GET /api/profile?dot=123&city=X&state=MS  (login zaroori)
+// GET /api/profile?dot=123&city=X&state=MS  (login required)
 const H = 'https://data.transportation.gov';
 const env = (k) => String(process.env[k] || '').trim();
 const SB = () => env('SUPABASE_URL').replace(/\/+$/, '');
@@ -16,9 +16,9 @@ async function rows(id, dot, mc) {
   let where;
   if (col) where = col + " in ('" + dot + "','" + dot.padStart(8, '0') + "')";
   else {
-    // Insurance dataset mein DOT nahi, MC (docket) number hota hai
+    // Fallback: datasets without a DOT column are searched by MC (docket) number
     const dock = keys.find((k) => /docket/i.test(k));
-    if (!dock) throw new Error('DOT/MC column nahi mila');
+    if (!dock) throw new Error('DOT/MC column not found');
     if (!mc) return [];
     where = dock + " in ('MC" + mc + "','" + mc + "','MC" + mc.padStart(6, '0') + "')";
   }
@@ -46,7 +46,7 @@ module.exports = async (req, res) => {
       : Promise.resolve([]);
     const [history, insurance, insHistory, boc3, related, census] = await Promise.all([
       safe('Authority history', rows('yu5v-wbh6', dot, mc)),
-      safe('Insurance', rows('chgs-tx6x', dot, mc)),
+      safe('Insurance', rows('c5y8-a4uz', dot, mc)),
       safe('Insurance history', rows('3uet-3z4i', dot, mc)),
       safe('BOC-3', rows('6snj-ed7q', dot, mc)),
       safe('Related', near),
