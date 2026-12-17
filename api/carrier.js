@@ -86,7 +86,7 @@ async function sodaAt(base, params, ms, tries, until) {
   if (!r.ok) {
     const e = new Error(
       r.status === 429
-        ? 'Census rate limit (429). Thori dair baad dobara Search karein (SOCRATA_APP_TOKEN lagana behtar ha).'
+        ? 'Census rate limit (429). Please search again in a little while (adding SOCRATA_APP_TOKEN is recommended).'
         : 'Census API status ' + r.status
     );
     e.status = r.status;
