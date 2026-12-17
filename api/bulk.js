@@ -539,6 +539,43 @@ async function liveTopUp(q, from, to, have, warnings) {
   return out;
 }
 
+// Save live FMCSA carriers into the Supabase census table, so they are not asked from FMCSA again.
+// add_date is left empty on purpose: the date search uses the newest add_date to know where the live top-up must start.
+async function saveToCensus(rows, mcByDot, warnings) {
+  const list = [], seen = {};
+  rows.forEach((x) => {
+    const g = mcByDot[x.dot];
+    if (!g || !x.dot || seen[x.dot]) return;
+    seen[x.dot] = 1;
+    const digits = (v) => String(v || '').replace(/\D/g, '') || null;
+    list.push({
+      dot_number: Number(x.dot), legal_name: x.name || null, dba_name: x.dba || null, phone: digits(x.phone), cell_phone: digits(x.cellPhone),
+      email: x.email || null, officer: x.officer || null, power_units: x.powerUnits, drivers: x.drivers, tractors: x.tractors,
+      trucks: x.straightTrucks, trailers: x.trailers, equipment: x.equipment, cargo: x.cargo, city: x.city || null, state: x.state || null,
+      mc_n: Number(digits(g.mc)) || null
+    });
+  });
+  const key = SB_KEY();
+  for (let i = 0; i < list.length; i += 200) {
+    try {
+      const r = await fetch(SB_URL() + '/rest/v1/census', {
+        method: 'POST',
+        headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify(list.slice(i, i + 200)),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!r.ok) {
+        const t = await r.text().catch(() => '');
+        warnings.push('New carriers could not be saved to the database (' + r.status + ' ' + t.slice(0, 160) + ').');
+        return;
+      }
+    } catch (e) {
+      warnings.push('New carriers could not be saved to the database (timeout).');
+      return;
+    }
+  }
+}
+
 // ---- Carriers whose MC authority was GRANTED in a date range (even if they were added to the census weeks ago) ----
 // Source: FMCSA "Motus AuthHist - All With History" (yu5v-wbh6).
 // Columns (confirmed with /api/bulk?debug=granted): docket_number, usdot_number, op_auth_type, op_auth_status, reason, status_change_date (text, YYYYMMDD)
@@ -660,7 +697,16 @@ if (!dots.length) { warnings.push('No MC authority was granted in this date rang
   const have = {}; raw.forEach((x) => { have[stripZeros(x.dot_number)] = 1; });
   // carriers not in your saved table yet: load them live from the FMCSA census
   const live = [];
-  const miss = dots.filter((d) => !have[d]);
+  let miss = dots.filter((d) => !have[d]);
+  // already saved but hidden by your filters: do not ask FMCSA for them again
+  try {
+    const saved = {};
+    for (let i = 0; i < miss.length; i += 150) {
+      const r = await sb('census?select=dot_number&dot_number=in.(' + miss.slice(i, i + 150).join(',') + ')&limit=1000', { ms: 8000 });
+      (await r.json()).forEach((x) => { saved[stripZeros(x.dot_number)] = 1; });
+    }
+    miss = miss.filter((d) => !saved[d]);
+  } catch (e) { /* if this check fails, just load them live */ }
   if (miss.length) {
     try {
       const lk = await liveKeys();
@@ -695,7 +741,9 @@ if (!dots.length) { warnings.push('No MC authority was granted in this date rang
         const left = todo.reduce((n, g) => n + g.length, 0);
         if (left) warnings.push(left + ' newer carrier(s) could not be loaded yet (FMCSA server is slow). The rest are shown. Press Fetch again to get the remaining ones.');
         const mp = liveMapper(lk);
-        [].concat.apply([], lp).forEach((r) => {
+        const fetched = [].concat.apply([], lp);
+        await saveToCensus(fetched.map((r) => mp.row(r)), mc, warnings);
+        fetched.forEach((r) => {
           const dot = stripZeros(r[cDot]); if (!dot) return;
           const row = mp.row(r);
           if (cSt && allowed.indexOf(String(row.state).toUpperCase()) === -1) return;
