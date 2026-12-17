@@ -3184,6 +3184,25 @@ $('mlReset').onclick = function () {
   function tile(label, v) { return '<div class="b"><small>' + label + '</small><b>' + esc(String(v === 0 ? 0 : v || '—')) + '</b></div>'; }
   function sec(title, html) { return '<div class="b"><h3>' + title + '</h3>' + html + '</div>'; }
 
+  function crashHtml(cr) {
+    if (!cr) return 'Data could not be loaded';
+    if (!cr.list.length) return 'No crashes found in the FMCSA Crash File';
+    return '<table><tr><th><small>Date</small></th><th><small>State</small></th><th><small>City</small></th><th><small>Fatalities</small></th><th><small>Injuries</small></th><th><small>Tow-away</small></th></tr>' +
+      cr.list.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(x.state) + '</td><td>' + esc(x.city) + '</td><td>' + (x.fatalities ? '<b style="color:#b91c1c">' + x.fatalities + '</b>' : 0) + '</td><td>' + x.injuries + '</td><td>' + (x.tow ? 'Yes' : '—') + '</td></tr>'; }).join('') + '</table>' +
+      '<p class="small" style="margin:8px 0 0">Showing the newest ' + cr.list.length + ' of ' + cr.stats.total + ' crash record(s).</p>';
+  }
+  function relHtml(rel) {
+    if (rel === null || rel === undefined) return 'Data could not be loaded';
+    if (!rel.length) return 'None found';
+    var why = { strong: 'ph', weak: 'of', city: 'ct' };
+    return '<table><tr><th><small>Carrier</small></th><th><small>DOT / MC</small></th><th><small>City</small></th><th><small>Trucks</small></th><th><small>Authority</small></th><th><small>Why linked</small></th></tr>' +
+      rel.map(function (r) {
+        var au = r.auth ? '<span class="au au-' + (r.auth === 'Inactive' ? 'Unknown' : r.auth === 'Active' ? 'Active' : 'Pending') + '">' + esc(r.auth) + '</span>' : '—';
+        return '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.dot) + (r.mc ? '<br>' + esc(r.mc) : '') + '</td><td>' + esc(r.city) + ', ' + esc(r.state) + '</td><td>' + (r.units || 0) + '</td><td>' + au + '</td><td>' +
+          (r.strength === 'strong' ? '<b>' : '') + esc(r.reasons.join(' + ')) + (r.strength === 'strong' ? '</b>' : '') + '</td></tr>';
+      }).join('') + '</table><p class="small" style="margin:8px 0 0">Same phone or email on a carrier whose authority is Inactive is the usual sign of a chameleon (re-registered) carrier.</p>';
+  }
+
   function show(c, d) {
     var h = d.history || [];
     var has = function (re) { return h.some(function (r) { return re.test(r.op_auth_status + ' ' + r.reason); }); };
@@ -3193,6 +3212,8 @@ $('mlReset').onclick = function () {
     if (has(/revok|suspen/i)) flags.push('History shows a suspension or revocation');
     if (!(c.insurance.bipdOnFile > 0)) flags.push('No BI&PD insurance record found');
     if (d.history === null) flags.push('Authority history could not be checked');
+    (d.signals || []).forEach(function (x) { flags.push((x.level === 'bad' ? '🔴 ' : '🟠 ') + x.text); });
+    var S = d.stats || {}, CR = (d.crashes && d.crashes.stats) || null;
     var mc = (c.mc || []).join(', ');
     box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button>' +
       '<div class="b hero"><h2>' + esc(c.name) + '</h2>' + esc(c.address) + '<br><span class="chip">DOT ' + esc(c.dot) + '</span>' + (mc ? '<span class="chip">' + esc(mc) + '</span>' : '') + '<span class="chip">' + (c.authorized ? '✅ Authorized' : '⚠️ Not verified') + '</span><div class="act">' +
@@ -3200,14 +3221,17 @@ $('mlReset').onclick = function () {
       '<div class="b ' + (flags.length ? 'warn' : 'ok') + '"><b>' + (flags.length ? '⚠️ Review recommended' : '✅ No warnings found') + '</b><br>' + flags.map(esc).join('<br>') + '</div>' +
       '<div class="g">' + tile('Power units', c.powerUnits) + tile('Drivers', c.drivers) + tile('Inspections', c.vehicleInsp) +
       tile('Vehicle OOS %', c.vehicleOosRate) + tile('Insurance', c.insurance.bipdOnFile ? '$' + (c.insurance.bipdOnFile * 1000).toLocaleString() : '') +
-      tile('Authority', c.common) + tile('Safety rating', c.safetyRating || 'Not rated') + '</div>' +
+      tile('Authority', c.common) + tile('Safety rating', c.safetyRating || 'Not rated') +
+      tile('Authority age', S.authorityMonths != null ? (S.authorityMonths < 24 ? S.authorityMonths + ' months' : (S.authorityMonths / 12).toFixed(1) + ' years') : '') +
+      tile('Crashes (2 yrs)', CR ? CR.last24 : '') + tile('Fatalities (2 yrs)', CR ? CR.fatal : '') + tile('Insurance cancels (2 yrs)', S.cancels24 != null ? S.cancels24 : '') + '</div>' +
       sec('Company information', '<div class="g">' + tile('Operation', c.operationClass || c.operation) + tile('MCS-150 filed', c.mcs150Date) +
         tile('Registered', c.censusAddDate) + tile('Mileage', c.mileage) + tile('Officer', c.officer1) + tile('Phone', c.phone) +
         tile('Email', c.email) + tile('Cargo', (c.cargo || []).join(', ')) + '</div>') +
       sec('All registration details', d.census ? '<div class="g">' + Object.keys(d.census).filter(function (k) { return k.charAt(0) !== ':' && typeof d.census[k] !== 'object' && d.census[k] !== ''; }).map(function (k) { return tile(esc(k.replace(/_/g, ' ')), d.census[k]); }).join('') + '</div>' : 'Data could not be loaded') +
       sec('Authority history', table(d.history)) + sec('Active insurance', table(d.insurance)) +
       sec('Insurance history', table(d.insHistory)) + sec('BOC-3 process agent', table(d.boc3)) +
-      sec('Related carriers', (d.related || []).map(function (r) { return esc(r.legal_name) + ' · DOT ' + esc(r.dot_number); }).join('<br>') || 'None found') +
+      sec('Crashes (FMCSA Crash File)', crashHtml(d.crashes)) +
+      sec('Linked carriers (same phone / email / officer / city)', relHtml(d.related)) +
       (d.errors.length ? '<div class="b"><small>' + esc(d.errors.join(' | ')) + '</small></div>' : '') + '</div>';
   }
 
@@ -3220,7 +3244,8 @@ $('mlReset').onclick = function () {
     var p = String(c.address || '').split(',').map(function (x) { return x.trim(); });
     box.style.display = 'block';
     box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button><p>Loading profile…</p></div>';
-    apiFetch('/api/profile?dot=' + encodeURIComponent(c.dot) + '&mc=' + encodeURIComponent(String((c.mc || [])[0] || '').replace(/\D/g, '')) + '&city=' + encodeURIComponent(p[p.length - 3] || '') + '&state=' + encodeURIComponent(p[p.length - 2] || ''))
+    apiFetch('/api/profile?dot=' + encodeURIComponent(c.dot) + '&mc=' + encodeURIComponent(String((c.mc || [])[0] || '').replace(/\D/g, '')) + '&city=' + encodeURIComponent(p[p.length - 3] || '') + '&state=' + encodeURIComponent(p[p.length - 2] || '') +
+      '&phone=' + encodeURIComponent(c.phone || '') + '&cell=' + encodeURIComponent(c.cellPhone || '') + '&email=' + encodeURIComponent(c.email || '') + '&officer=' + encodeURIComponent(c.officer1 || c.officer || ''))
       .then(function (r) { return r.json(); })
       .then(function (d) { if (d.error) throw new Error(d.error); show(c, d); })
       .catch(function (err) { box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button><p>' + esc(err.message) + '</p></div>'; });
