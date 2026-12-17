@@ -720,7 +720,7 @@ a.pl-ct:hover{background:#fff1f1;text-decoration:none}
     <!-- Team -->
     <section id="viewAI" class="pad" style="display:none;margin-top:24px"><div class="panel" style="padding:18px"><h3 style="margin:0 0 4px">AI Assistant</h3>
 <p class="small" style="margin:0 0 12px">Ask any dispatch question: carrier vetting, rates, rate confirmations, detention, scripts, messages. It has no live load or rate data.</p>
-<div class="ai-chips"><button type="button" onclick="aiSend(this.textContent)">Rate confirmation mein kya check karun?</button><button type="button" onclick="aiSend(this.textContent)">New authority carrier ko book karun ya nahi?</button><button type="button" onclick="aiSend(this.textContent)">Broker se rate kaise negotiate karun?</button><button type="button" onclick="aiSend(this.textContent)">Carrier ko cold call script likh do</button></div>
+<div class="ai-chips"><button type="button" onclick="aiSend(this.textContent)">What should I check in a rate confirmation?</button><button type="button" onclick="aiSend(this.textContent)">Should I book a new authority carrier?</button><button type="button" onclick="aiSend(this.textContent)">How do I negotiate a rate with a broker?</button><button type="button" onclick="aiSend(this.textContent)">Write a cold call script for a carrier</button></div>
 <div id="aiLog" class="ai-log"><div class="ai-m ai-bot">Hi! Ask me anything about dispatching.</div></div>
 <div class="ai-row"><textarea id="aiIn" placeholder="Type your question…"></textarea><button id="aiGo" type="button" class="fx-btn">Send</button></div></div></section>
 <section id="viewFuel" class="pad" style="display:none;margin-top:24px"><div class="panel" style="padding:18px;margin-bottom:16px"><h3 style="margin:0 0 10px">Diesel prices</h3><div id="fxDiesel" class="small">Loading…</div></div>
@@ -1882,15 +1882,15 @@ function dList() {
 }
 function dUp(k, inp) {
   var f = inp.files[0]; if (!f) return;
-  if (!sb || !session) { alert('Upload ke liye login zaroori hai.'); return; }
+  if (!sb || !session) { alert('Please log in to upload.'); return; }
   var p = session.user.id + '/' + dCur.dot + '/' + k + '-' + f.name.replace(/[^\w.\-]/g, '_');
   sb.storage.from('carrier-docs').upload(p, f, { upsert: true }).then(function (r) {
-    if (r.error) { alert('Upload fail: ' + r.error.message + '. Supabase mein "carrier-docs" bucket banayein.'); return; }
+    if (r.error) { alert('Upload fail: ' + r.error.message + '. Create the "carrier-docs" bucket in Supabase.'); return; }
     dSet(k, 'f', f.name); dSet(k, 's', 'Received'); dList();
   });
 }
 function dPrint(t, body) {
-  var w = window.open('', '_blank'); if (!w) { alert('Popup allow karein.'); return; }
+  var w = window.open('', '_blank'); if (!w) { alert('Please allow pop-ups.'); return; }
   w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(t) + '</title><style>body{font:14px/1.5 Arial,sans-serif;max-width:760px;margin:30px auto;padding:0 20px;color:#111}h1{font-size:22px;border-bottom:2px solid #0a1830;padding-bottom:6px}h2{font-size:15px;margin:16px 0 4px}table{width:100%;border-collapse:collapse}td{border:1px solid #bbb;padding:7px 9px;vertical-align:top}td:first-child{width:38%;background:#f3f5f9;font-weight:700}.sig{margin-top:40px;display:flex;gap:40px}.sig div{flex:1;border-top:1px solid #000;padding-top:4px}.n{font-size:12px;color:#555}</style></head><body>' + body + '</body></html>');
   w.document.close(); setTimeout(function () { w.print(); }, 500);
 }
@@ -1980,7 +1980,7 @@ function pfSave(show) {
   try { localStorage.setItem('prof_' + userKey(), JSON.stringify(a)); if (show) $('pmsg').textContent = '✔ Saved. Next time yehi details auto-fill hongi.'; } catch (e) { if (show) $('pmsg').textContent = 'Save failed (browser storage).'; }
 }
 function pfReset() {
-  var a = pfSt(); delete a[dCur.dot]; try { localStorage.setItem('prof_' + userKey(), JSON.stringify(a)); } catch (e) {} pfOpen(); $('pmsg').textContent = 'Reset ho gaya.';
+  var a = pfSt(); delete a[dCur.dot]; try { localStorage.setItem('prof_' + userKey(), JSON.stringify(a)); } catch (e) {} pfOpen(); $('pmsg').textContent = 'Reset done.';
 }
 function pfPrint() {
   pfSave(0); var o = pfRead(), acc = o.acc.concat(o.accx ? [o.accx] : []).join(', ');
@@ -1989,7 +1989,7 @@ function pfPrint() {
   var left = [['Company', o.name], ['DBA', o.dba], ['MC / USDOT', o.mc + ' / ' + o.dot], ['Officer', o.officer], ['Phone', o.phone], ['Email', o.email], ['Address', o.addr], ['Authority', o.auth]];
   var right = [['Power units', o.units], ['Drivers', o.drivers], ['Insurance', o.ins], ['Safety rating', o.safety], ['Crashes', o.crashes], ['In census since', o.added], ['Equipment', o.equip], ['', '']];
   var truck = [['Truck', o.truck], ['Length', o.len], ['Weight capacity', o.wt], ['Door height', o.door], ['Accessories', acc]];
-  var w = window.open('', '_blank'); if (!w) { alert('Popup allow karein.'); return; }
+  var w = window.open('', '_blank'); if (!w) { alert('Please allow pop-ups.'); return; }
   w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Carrier profile</title><style>@page{margin:12mm}body{font:12px/1.35 Arial,sans-serif;max-width:720px;margin:14px auto;padding:0 14px;color:#111}.h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0a1830;padding-bottom:5px}h1{font-size:17px;margin:0}.co{font-weight:800;color:#0a1830;font-size:13px}.sp{margin:6px 0;padding:5px 8px;background:#eef2f8;border-radius:5px;font-weight:700;display:flex;justify-content:space-between}h2{font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:9px 0 3px;color:#0f2a57}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}table{width:100%;border-collapse:collapse}td{border:1px solid #bbb;padding:3px 6px;vertical-align:top}td:first-child{width:38%;background:#f3f5f9;font-weight:700}.n{color:#666;font-size:10px;margin:3px 0}</style></head><body>' +
     '<div class="h"><h1>Carrier Profile · ' + esc(o.name) + '</h1><div class="co">M&amp;H Dispatch</div></div>' +
     '<div class="n">Generated ' + dToday() + ' from public FMCSA data.</div>' +
@@ -2186,11 +2186,11 @@ function tWaMsg(m) {
   var n = String(m.name || '').trim().split(/\s+/)[0] || 'sir';
   var used = parseInt(m.free_fetches, 10) || 0;
   var body = m.plan === 'paid'
-    ? 'Aap ka Paid plan expire ho gaya hai. Renew kar lein to carrier search, emails, documents aur insurance check dobara chalu ho jayenge.'
+    ? 'Your Paid plan has expired. Renew it to restore carrier search, emails, documents and insurance checks.'
     : used >= FREE_FETCHES
-      ? 'Aap ki ' + FREE_FETCHES + ' free searches khatam ho gayi hain. Paid plan se aap poori carrier list fetch kar sakte hain, aur emails, documents aur insurance check bhi milta hai.'
-      : 'CarrierDesk par account banane ka shukriya! Paid plan mein aap ko poori carrier list, emails, documents aur insurance check milta hai.';
-  return 'Assalamualaikum ' + n + '! Main CarrierDesk team se bol raha hoon. ' + body + (PLAN.price ? ' Plan ki price: ' + PLAN.price + '.' : '') + ' Plan activate karwane ke liye is message ka reply kar dein.';
+      ? 'You have used all ' + FREE_FETCHES + ' free searches. The Paid plan gives you the full carrier list, plus emails, documents and insurance checks.'
+      : 'Thank you for creating a CarrierDesk account! The Paid plan gives you the full carrier list, emails, documents and insurance checks.';
+  return 'Hello ' + n + '! This is the CarrierDesk team. ' + body + (PLAN.price ? ' Plan price: ' + PLAN.price + '.' : '') + ' Reply to this message to activate your plan.';
 }
 function tWa(m) {
   var d = String(m.phone || '').replace(/\D/g, '');
@@ -3171,10 +3171,10 @@ $('mlReset').onclick = function () {
     seen[c.dot] = c;
     return base(c, i) + '<div><button type="button" class="go" data-prof="' + esc(c.dot) + '">📄 Full Profile</button></div>';
   };
-  // FMCSA rows ke column names ko readable table banata hai
+  // Turns FMCSA rows into a readable table
   function table(list) {
-    if (!list) return 'Data load nahi hua';
-    if (!list.length) return 'Koi record nahi';
+    if (!list) return 'Data could not be loaded';
+    if (!list.length) return 'No records found';
     var keys = Object.keys(list[0]).filter(function (k) { return k.charAt(0) !== ':' && !/dot|docket/i.test(k); });
     return '<table><tr>' + keys.map(function (k) { return '<th><small>' + esc(k.replace(/_/g, ' ')) + '</small></th>'; }).join('') + '</tr>' +
       list.map(function (r) { return '<tr>' + keys.map(function (k) {
@@ -3188,26 +3188,26 @@ $('mlReset').onclick = function () {
     var h = d.history || [];
     var has = function (re) { return h.some(function (r) { return re.test(r.op_auth_status + ' ' + r.reason); }); };
     var flags = [];
-    if (!c.authorized) flags.push('Authority active/verified nahi');
-    if (has(/reinstat/i)) flags.push('Authority reinstate hui thi');
-    if (has(/revok|suspen/i)) flags.push('History mein suspension ya revocation hai');
-    if (!(c.insurance.bipdOnFile > 0)) flags.push('BI&PD insurance record nahi mila');
-    if (d.history === null) flags.push('Authority history check nahi ho saki');
+    if (!c.authorized) flags.push('Authority is not active/verified');
+    if (has(/reinstat/i)) flags.push('Authority was reinstated');
+    if (has(/revok|suspen/i)) flags.push('History shows a suspension or revocation');
+    if (!(c.insurance.bipdOnFile > 0)) flags.push('No BI&PD insurance record found');
+    if (d.history === null) flags.push('Authority history could not be checked');
     var mc = (c.mc || []).join(', ');
     box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button>' +
       '<div class="b hero"><h2>' + esc(c.name) + '</h2>' + esc(c.address) + '<br><span class="chip">DOT ' + esc(c.dot) + '</span>' + (mc ? '<span class="chip">' + esc(mc) + '</span>' : '') + '<span class="chip">' + (c.authorized ? '✅ Authorized' : '⚠️ Not verified') + '</span><div class="act">' +
       (c.phone ? '<a href="tel:' + esc(String(c.phone).replace(/[^\d+]/g, '')) + '">📞 Call</a>' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '">✉ Email</a>' : '') + '</div></div>' +
-      '<div class="b ' + (flags.length ? 'warn' : 'ok') + '"><b>' + (flags.length ? '⚠️ Review recommended' : '✅ Koi warning nahi mili') + '</b><br>' + flags.map(esc).join('<br>') + '</div>' +
+      '<div class="b ' + (flags.length ? 'warn' : 'ok') + '"><b>' + (flags.length ? '⚠️ Review recommended' : '✅ No warnings found') + '</b><br>' + flags.map(esc).join('<br>') + '</div>' +
       '<div class="g">' + tile('Power units', c.powerUnits) + tile('Drivers', c.drivers) + tile('Inspections', c.vehicleInsp) +
       tile('Vehicle OOS %', c.vehicleOosRate) + tile('Insurance', c.insurance.bipdOnFile ? '$' + (c.insurance.bipdOnFile * 1000).toLocaleString() : '') +
       tile('Authority', c.common) + tile('Safety rating', c.safetyRating || 'Not rated') + '</div>' +
       sec('Company information', '<div class="g">' + tile('Operation', c.operationClass || c.operation) + tile('MCS-150 filed', c.mcs150Date) +
         tile('Registered', c.censusAddDate) + tile('Mileage', c.mileage) + tile('Officer', c.officer1) + tile('Phone', c.phone) +
         tile('Email', c.email) + tile('Cargo', (c.cargo || []).join(', ')) + '</div>') +
-      sec('Tamam registration details', d.census ? '<div class="g">' + Object.keys(d.census).filter(function (k) { return k.charAt(0) !== ':' && typeof d.census[k] !== 'object' && d.census[k] !== ''; }).map(function (k) { return tile(esc(k.replace(/_/g, ' ')), d.census[k]); }).join('') + '</div>' : 'Data load nahi hua') +
+      sec('All registration details', d.census ? '<div class="g">' + Object.keys(d.census).filter(function (k) { return k.charAt(0) !== ':' && typeof d.census[k] !== 'object' && d.census[k] !== ''; }).map(function (k) { return tile(esc(k.replace(/_/g, ' ')), d.census[k]); }).join('') + '</div>' : 'Data could not be loaded') +
       sec('Authority history', table(d.history)) + sec('Active insurance', table(d.insurance)) +
       sec('Insurance history', table(d.insHistory)) + sec('BOC-3 process agent', table(d.boc3)) +
-      sec('Related carriers', (d.related || []).map(function (r) { return esc(r.legal_name) + ' · DOT ' + esc(r.dot_number); }).join('<br>') || 'Koi nahi mila') +
+      sec('Related carriers', (d.related || []).map(function (r) { return esc(r.legal_name) + ' · DOT ' + esc(r.dot_number); }).join('<br>') || 'None found') +
       (d.errors.length ? '<div class="b"><small>' + esc(d.errors.join(' | ')) + '</small></div>' : '') + '</div>';
   }
 
@@ -3219,7 +3219,7 @@ $('mlReset').onclick = function () {
     if (!c) return;
     var p = String(c.address || '').split(',').map(function (x) { return x.trim(); });
     box.style.display = 'block';
-    box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button><p>Profile load ho rahi hai…</p></div>';
+    box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button><p>Loading profile…</p></div>';
     apiFetch('/api/profile?dot=' + encodeURIComponent(c.dot) + '&mc=' + encodeURIComponent(String((c.mc || [])[0] || '').replace(/\D/g, '')) + '&city=' + encodeURIComponent(p[p.length - 3] || '') + '&state=' + encodeURIComponent(p[p.length - 2] || ''))
       .then(function (r) { return r.json(); })
       .then(function (d) { if (d.error) throw new Error(d.error); show(c, d); })
