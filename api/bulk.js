@@ -673,12 +673,27 @@ if (!dots.length) { warnings.push('No MC authority was granted in this date rang
         const allowed = only48(stList);
         const cityQ = String(q.city || '').toUpperCase().trim();
         const minU = parseInt(q.min, 10) || 0, maxU = parseInt(q.max, 10) || 0;
-        const mg = [];
-        for (let i = 0; i < miss.length; i += 100) mg.push(miss.slice(i, i + 100));
-        const lp = await Promise.all(mg.map((g) => {
-          const vals = []; g.forEach((d) => { vals.push("'" + d + "'"); vals.push("'" + d.padStart(8, '0') + "'"); });
-          return soda({ $where: cDot + ' in (' + vals.join(',') + ')', $limit: 1000 }, 20000, 2);
-        }));
+        // Small batches, 2 at a time. One slow batch no longer throws away all the others; failed batches are tried once more.
+        let todo = [];
+        for (let i = 0; i < miss.length; i += 60) todo.push(miss.slice(i, i + 60));
+        const lp = [];
+        const t0 = Date.now();
+        for (let round = 0; round < 2 && todo.length; round++) {
+          const failed = [];
+          for (let i = 0; i < todo.length; i += 2) {
+            if (Date.now() - t0 > 30000) { failed.push.apply(failed, todo.slice(i)); break; }
+            const pair = todo.slice(i, i + 2);
+            await Promise.all(pair.map(async (g) => {
+              const vals = []; g.forEach((d) => { vals.push("'" + d + "'"); vals.push("'" + d.padStart(8, '0') + "'"); });
+              try {
+                lp.push(await soda({ $where: cDot + ' in (' + vals.join(',') + ')', $limit: 1000 }, 20000, 2));
+              } catch (e) { failed.push(g); }
+            }));
+          }
+          todo = failed;
+        }
+        const left = todo.reduce((n, g) => n + g.length, 0);
+        if (left) warnings.push(left + ' newer carrier(s) could not be loaded yet (FMCSA server is slow). The rest are shown. Press Fetch again to get the remaining ones.');
         const mp = liveMapper(lk);
         [].concat.apply([], lp).forEach((r) => {
           const dot = stripZeros(r[cDot]); if (!dot) return;
