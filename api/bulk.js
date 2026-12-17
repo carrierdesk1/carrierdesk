@@ -328,6 +328,8 @@ async function sb(path, opts) {
   for (let i = 0; i < 3; i++) {
     try {
       r = await fetch(SB_URL() + '/rest/v1/' + path, {
+        method: o.method || 'GET',
+        body: o.body,
         headers: Object.assign({ apikey: key, Authorization: 'Bearer ' + key }, o.headers || {}),
         signal: AbortSignal.timeout(o.ms || 25000)
       });
@@ -761,8 +763,110 @@ if (!dots.length) { warnings.push('No MC authority was granted in this date rang
   return { raw: raw, live: live, mc: mc };
 }
 
+// ================= Daily auto-sync: newly GRANTED MC authorities -> Supabase =================
+const isoDaysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+
+async function getState() {
+  try {
+    const r = await sb('sync_state?key=eq.granted&select=value,updated_at', { ms: 6000 });
+    const a = await r.json();
+    return a && a[0] ? Object.assign({ at: a[0].updated_at }, a[0].value) : null;
+  } catch (e) { return null; }
+}
+
+async function sbUpsert(path, body) {
+  await sb(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify(body), ms: 8000
+  });
+}
+
+async function runSync() {
+  const t0 = Date.now();
+  const left = () => 45000 - (Date.now() - t0);
+  const state = await getState();
+  const to = isoDaysAgo(0);
+  // first run: last 30 days. Later runs: re-check the last 7 days too, because FMCSA posts some records late
+  const back = isoDaysAgo(7);
+  const from = state && state.to ? (state.to < back ? state.to : back) : isoDaysAgo(parseInt(process.env.SYNC_BACKFILL_DAYS, 10) || 30);
+  const c = ahCols(await ahKeys());
+  if (!c.dot || !c.dock || !c.date || !c.fin || !c.reason) throw new Error('Authority history columns not found');
+  const fmt = (iso) => (c.dateType === 'text' ? iso.replace(/-/g, '') : iso + 'T00:00:00');
+  const where = c.date + " >= '" + fmt(from) + "' AND " + c.date + " < '" + fmt(nextDay(to)) + "' AND upper(" + c.fin + ") = 'ACTIVE' AND upper(" + c.reason + ") = 'GRANTED' AND " + c.dock + " like 'MC%'";
+  const select = [c.dot, c.dock, c.date, c.type].filter(Boolean).join(',');
+  const mc = {};
+  for (let pg = 0; ; pg++) {
+    const part = await sodaAt(AH, { $select: select, $where: where, $order: c.date + ' DESC, ' + c.dock, $limit: 5000, $offset: pg * 5000 }, 20000, 2);
+    part.forEach((r) => {
+      if (c.type && /broker|forwarder/i.test(String(r[c.type] || ''))) return;
+      const d = stripZeros(r[c.dot]);
+      if (d && !mc[d]) mc[d] = { mc: String(r[c.dock]), date: day(String(r[c.date]).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')) };
+    });
+    if (part.length < 5000) break;
+  }
+
+  // skip the ones already saved, so an unfinished run continues where it stopped
+  const all = Object.keys(mc);
+  const saved = {};
+  for (let i = 0; i < all.length; i += 150) {
+    const r = await sb('census?select=dot_number&granted_date=not.is.null&dot_number=in.(' + all.slice(i, i + 150).join(',') + ')', { ms: 8000 });
+    (await r.json()).forEach((x) => { saved[stripZeros(x.dot_number)] = 1; });
+  }
+  const todo = all.filter((d) => !saved[d]);
+  const lk = await liveKeys();
+  const mp = liveMapper(lk);
+  if (!mp.cols.dot) throw new Error('FMCSA census columns not found');
+  const quoted = (g) => g.map((d) => "'" + d + "','" + d.padStart(8, '0') + "'").join(',');
+  const digits = (v) => String(v || '').replace(/\D/g, '') || null;
+  let done = 0, added = 0;
+  for (let i = 0; i < todo.length && left() > 8000; i += 60) {
+    let g = todo.slice(i, i + 60);
+    // drop reinstated carriers (authority was already Active before this window)
+    const old = await sodaAt(AH, { $select: c.dot, $where: c.dot + ' in (' + quoted(g) + ') AND ' + c.date + " < '" + fmt(from) + "' AND upper(" + c.fin + ") like 'ACTIVE%'" + (c.type ? ' AND upper(' + c.type + ") not like '%BROKER%'" : ''), $group: c.dot, $limit: 5000 }, 15000, 2);
+    const isOld = {}; old.forEach((r) => { isOld[stripZeros(r[c.dot])] = 1; });
+    const fresh = g.filter((d) => !isOld[d]);
+    if (fresh.length) {
+      const found = await soda({ $where: mp.cols.dot + ' in (' + quoted(fresh) + ')', $limit: 1000 }, 15000, 2);
+      const seen = {}, list = [];
+      found.forEach((raw) => {
+        const x = mp.row(raw);
+        if (!mc[x.dot] || seen[x.dot]) return;
+        seen[x.dot] = 1;
+        // add_date is not sent on purpose: the date search uses it to know where its live top-up starts
+        list.push({
+          dot_number: Number(x.dot), legal_name: x.name || null, dba_name: x.dba || null, phone: digits(x.phone), cell_phone: digits(x.cellPhone),
+          email: x.email || null, officer: x.officer || null, power_units: x.powerUnits, drivers: x.drivers, tractors: x.tractors,
+          trucks: x.straightTrucks, trailers: x.trailers, equipment: x.equipment, cargo: x.cargo, city: x.city || null, state: x.state || null,
+          mc_n: Number(digits(mc[x.dot].mc)) || null, granted_date: mc[x.dot].date
+        });
+      });
+      if (list.length) await sbUpsert('census?on_conflict=dot_number', list);
+      added += list.length;
+    }
+    done += g.length;
+  }
+  const complete = done >= todo.length;
+  if (complete) {
+    const first = state && state.from && state.from < from ? state.from : from;
+    await sbUpsert('sync_state?on_conflict=key', [{ key: 'granted', value: { from: first, to: to }, updated_at: new Date().toISOString() }]);
+  }
+  return { ok: true, complete: complete, window: { from: from, to: to }, found: all.length, saved: added, remaining: todo.length - done };
+}
+
+// Is this date range already in the database? (the last sync must be less than 48 hours old)
+const covered = (s, from, to) => !!(s && s.from && from >= s.from && (to <= s.to || Date.now() - Date.parse(s.at) < 48 * 3600000));
+
 module.exports = async (req, res) => {
   try {
+    // Called every day by Vercel Cron (it sends CRON_SECRET automatically)
+    if (req.query.mode === 'sync') {
+      const secret = String(process.env.CRON_SECRET || '').trim();
+      if (!secret || req.headers.authorization !== 'Bearer ' + secret) return res.status(401).json({ error: 'Not allowed' });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json(await runSync());
+    }
+
     if (req.query.mode === 'ping') {
       const st = Date.now();
       try {
@@ -899,7 +1003,19 @@ module.exports = async (req, res) => {
     }
 
     let raw, total = null, liveRows = [], gMc = null;
-    if (mode === 'granted') {
+    const fast = mode === 'granted' && covered(await getState(), from, to);
+    if (fast) {
+      // already synced: answer straight from Supabase
+      const filter = censusFilter(req.query, 'granted', '', '', from, to);
+      const r = await sb('census?select=' + SELECT + ',granted_date&granted_date=gte.' + from + '&granted_date=lte.' + to + '&' + filter + '&order=granted_date.desc,dot_number.asc&limit=' + PAGE + '&offset=' + offset, { headers: offset === 0 ? { Prefer: 'count=exact' } : {}, ms: 28000 });
+      raw = await r.json();
+      if (offset === 0) {
+        const n = parseInt(String(r.headers.get('content-range') || '').split('/')[1], 10);
+        total = isFinite(n) ? n : null;
+      }
+      gMc = {};
+      raw.forEach((x) => { gMc[stripZeros(x.dot_number)] = { mc: x.mc_n ? 'MC' + x.mc_n : '', date: day(x.granted_date) }; });
+    } else if (mode === 'granted') {
       let g = { raw: [], live: [], mc: {} };
       if (offset === 0) {
         try { g = await grantedFetch(req.query, from, to, warnings); } catch (e) { warnings.push('Authority-granted lookup failed: ' + (e.message || e)); }
@@ -949,7 +1065,7 @@ module.exports = async (req, res) => {
 
     // Authority filter (optional): only when the user picked Active / Inactive
     const authWanted = String(req.query.auth || '').toLowerCase();
-    if (authWanted || req.query.noauth !== '1') {
+    if (authWanted || (!fast && req.query.noauth !== '1')) {
       const au = await loadAuthority(rows.map((x) => x.dot), warnings);
       rows.forEach((x) => {
         const list = au.ok ? (au.map[stripZeros(x.dot)] || []) : [];
@@ -963,7 +1079,7 @@ module.exports = async (req, res) => {
 
     if (freeN !== null) { freeN++; await freeBump(who.id, freeN); }
 
-    let nextOff = mode === 'granted' ? null : (raw.length === PAGE ? offset + PAGE : null);
+    let nextOff = mode === 'granted' && !fast ? null : (raw.length === PAGE ? offset + PAGE : null);
     if (!isPro) {
       outRows = offset > 0 ? [] : outRows.slice(0, FREE_ROWS);
       nextOff = null;
