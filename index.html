@@ -3152,10 +3152,16 @@ $('mlReset').onclick = function () {
 };
 </script>
 <style>
-#fp{position:fixed;inset:0;z-index:999;background:#f3f6fb;color:#14213d;overflow:auto;display:none;padding:16px}
-#fp .w{max-width:960px;margin:auto}#fp .b{background:#fff;border:1px solid #dde3ee;border-radius:12px;padding:14px;margin:10px 0;overflow-x:auto}
-#fp .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}#fp .g .b{margin:0}
-#fp small{color:#667;display:block;text-transform:uppercase}#fp td,#fp th{text-align:left;padding:6px 12px 6px 0;vertical-align:top}
+#fp{position:fixed;inset:0;z-index:999;background:#eef2f9;color:#14213d;overflow:auto;display:none;padding:12px}
+#fp .w{max-width:960px;margin:auto}#fp .b{background:#fff;border:1px solid #e1e7f2;border-radius:16px;padding:14px;margin:12px 0;overflow-x:auto;box-shadow:0 4px 14px rgba(20,33,61,.07)}
+#fp h2{margin:0 0 6px;font-size:22px}#fp h3{margin:0 0 10px;font-size:16px;border-left:4px solid #2563eb;padding-left:8px}
+#fp .hero{background:linear-gradient(135deg,#14213d,#2563eb);color:#fff;border:0;padding:20px}
+#fp .chip{display:inline-block;background:rgba(255,255,255,.18);border-radius:20px;padding:4px 12px;margin:8px 6px 0 0;font-size:13px}
+#fp .act a{display:inline-block;background:#fff;color:#14213d;border-radius:10px;padding:9px 14px;margin:12px 8px 0 0;text-decoration:none;font-weight:700}
+#fp .ok{background:#e9f9ef;border-color:#9fdcb5}#fp .warn{background:#fff6e5;border-color:#f5c96b}
+#fp .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}#fp .g .b{margin:0;box-shadow:none;background:#f8faff;overflow-wrap:anywhere}
+#fp small{color:#64748b;display:block;text-transform:uppercase;font-size:11px}#fp table{width:100%;border-collapse:collapse}
+#fp td,#fp th{text-align:left;padding:8px 14px 8px 0;vertical-align:top;border-bottom:1px solid #eef1f7}
 </style>
 <div id="fp"></div>
 <script>
@@ -3189,14 +3195,16 @@ $('mlReset').onclick = function () {
     if (d.history === null) flags.push('Authority history check nahi ho saki');
     var mc = (c.mc || []).join(', ');
     box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button>' +
-      '<div class="b"><h2>' + esc(c.name) + '</h2>' + esc(c.address) + '<br>DOT ' + esc(c.dot) + ' · ' + esc(mc) + '</div>' +
-      sec(flags.length ? '⚠️ Review recommended' : '✅ Koi warning nahi mili', flags.map(esc).join('<br>')) +
+      '<div class="b hero"><h2>' + esc(c.name) + '</h2>' + esc(c.address) + '<br><span class="chip">DOT ' + esc(c.dot) + '</span>' + (mc ? '<span class="chip">' + esc(mc) + '</span>' : '') + '<span class="chip">' + (c.authorized ? '✅ Authorized' : '⚠️ Not verified') + '</span><div class="act">' +
+      (c.phone ? '<a href="tel:' + esc(String(c.phone).replace(/[^\d+]/g, '')) + '">📞 Call</a>' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '">✉ Email</a>' : '') + '</div></div>' +
+      '<div class="b ' + (flags.length ? 'warn' : 'ok') + '"><b>' + (flags.length ? '⚠️ Review recommended' : '✅ Koi warning nahi mili') + '</b><br>' + flags.map(esc).join('<br>') + '</div>' +
       '<div class="g">' + tile('Power units', c.powerUnits) + tile('Drivers', c.drivers) + tile('Inspections', c.vehicleInsp) +
       tile('Vehicle OOS %', c.vehicleOosRate) + tile('Insurance', c.insurance.bipdOnFile ? '$' + (c.insurance.bipdOnFile * 1000).toLocaleString() : '') +
       tile('Authority', c.common) + tile('Safety rating', c.safetyRating || 'Not rated') + '</div>' +
       sec('Company information', '<div class="g">' + tile('Operation', c.operationClass || c.operation) + tile('MCS-150 filed', c.mcs150Date) +
         tile('Registered', c.censusAddDate) + tile('Mileage', c.mileage) + tile('Officer', c.officer1) + tile('Phone', c.phone) +
         tile('Email', c.email) + tile('Cargo', (c.cargo || []).join(', ')) + '</div>') +
+      sec('Tamam registration details', d.census ? '<div class="g">' + Object.keys(d.census).filter(function (k) { return k.charAt(0) !== ':' && typeof d.census[k] !== 'object' && d.census[k] !== ''; }).map(function (k) { return tile(esc(k.replace(/_/g, ' ')), d.census[k]); }).join('') + '</div>' : 'Data load nahi hua') +
       sec('Authority history', table(d.history)) + sec('Active insurance', table(d.insurance)) +
       sec('Insurance history', table(d.insHistory)) + sec('BOC-3 process agent', table(d.boc3)) +
       sec('Related carriers', (d.related || []).map(function (r) { return esc(r.legal_name) + ' · DOT ' + esc(r.dot_number); }).join('<br>') || 'Koi nahi mila') +
@@ -3212,7 +3220,7 @@ $('mlReset').onclick = function () {
     var p = String(c.address || '').split(',').map(function (x) { return x.trim(); });
     box.style.display = 'block';
     box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button><p>Profile load ho rahi hai…</p></div>';
-    apiFetch('/api/profile?dot=' + encodeURIComponent(c.dot) + '&city=' + encodeURIComponent(p[p.length - 3] || '') + '&state=' + encodeURIComponent(p[p.length - 2] || ''))
+    apiFetch('/api/profile?dot=' + encodeURIComponent(c.dot) + '&mc=' + encodeURIComponent(String((c.mc || [])[0] || '').replace(/\D/g, '')) + '&city=' + encodeURIComponent(p[p.length - 3] || '') + '&state=' + encodeURIComponent(p[p.length - 2] || ''))
       .then(function (r) { return r.json(); })
       .then(function (d) { if (d.error) throw new Error(d.error); show(c, d); })
       .catch(function (err) { box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button><p>' + esc(err.message) + '</p></div>'; });
