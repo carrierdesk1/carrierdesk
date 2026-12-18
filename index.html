@@ -624,8 +624,8 @@ a.pl-ct:hover{background:#fff1f1;text-decoration:none}
     <!-- Dashboard -->
     <section id="viewDash" class="pad">
       <form id="f" class="panel searchbar">
-        <select id="type"><option value="mc">MC number</option><option value="dot">DOT number</option><option value="name">Company name</option></select>
-        <input id="q" placeholder="Enter MC, DOT or company name" required>
+        <select id="type"><option value="mc">MC number</option><option value="dot">DOT number</option><option value="name">Company name</option><option value="phone">Phone number</option><option value="email">Email</option><option value="officer">Officer name</option></select>
+        <input id="q" placeholder="Enter MC, DOT, company, phone, email or officer" required>
         <button class="go" type="submit">🔍 Search carriers</button>
       </form>
       
@@ -691,8 +691,8 @@ a.pl-ct:hover{background:#fff1f1;text-decoration:none}
       <h3>Carrier Tracker</h3>
       <div class="notice">FMCSA has no live GPS data. Here you track a carrier with <b>their permission</b>: ask them to share their live location or ZIP code, save it, and you will see which state they are in and how fresh the update is.</div>
       <form id="tf" class="panel searchbar">
-        <select id="ttype"><option value="mc">MC number</option><option value="dot">DOT number</option><option value="name">Company name</option></select>
-        <input id="tq" placeholder="Enter MC, DOT or company name" required>
+        <select id="ttype"><option value="mc">MC number</option><option value="dot">DOT number</option><option value="name">Company name</option><option value="phone">Phone number</option><option value="email">Email</option><option value="officer">Officer name</option></select>
+        <input id="tq" placeholder="Enter MC, DOT, company, phone, email or officer" required>
         <button class="go" type="submit">🔍 Find carrier</button>
       </form>
       <div id="tmsg"></div>
@@ -748,7 +748,7 @@ a.pl-ct:hover{background:#fff1f1;text-decoration:none}
     <!-- My leads -->
     <section id="viewCarrier" class="pad" style="display:none;margin-top:24px">
 <div class="cdrow" style="margin:0 0 10px"><button type="button" id="cvBack">← Back to dashboard</button></div>
-<form id="cvF" class="panel searchbar"><select id="cvType"><option value="mc">MC number</option><option value="dot">DOT number</option><option value="name">Company name</option></select><input id="cvQ" placeholder="Search another MC, DOT or company name" required><button class="go" type="submit">🔍 Search carriers</button></form>
+<form id="cvF" class="panel searchbar"><select id="cvType"><option value="mc">MC number</option><option value="dot">DOT number</option><option value="name">Company name</option><option value="phone">Phone number</option><option value="email">Email</option><option value="officer">Officer name</option></select><input id="cvQ" placeholder="Search another MC, DOT, company, phone, email or officer" required><button class="go" type="submit">🔍 Search carriers</button></form>
 <div id="msg"></div>
 <div id="results"></div>
 </section>
