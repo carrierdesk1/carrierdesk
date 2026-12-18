@@ -798,11 +798,13 @@ async function runSync() {
   const where = c.date + " >= '" + fmt(from) + "' AND " + c.date + " < '" + fmt(nextDay(to)) + "' AND upper(" + c.fin + ") = 'ACTIVE' AND upper(" + c.reason + ") = 'GRANTED' AND " + c.dock + " like 'MC%'";
   const select = [c.dot, c.dock, c.date, c.type].filter(Boolean).join(',');
   const mc = {};
+  let newest = '';
   for (let pg = 0; ; pg++) {
     const part = await sodaAt(AH, { $select: select, $where: where, $order: c.date + ' DESC, ' + c.dock, $limit: 5000, $offset: pg * 5000 }, 20000, 2);
     part.forEach((r) => {
       if (c.type && /broker|forwarder/i.test(String(r[c.type] || ''))) return;
       const d = stripZeros(r[c.dot]);
+      if (!newest || String(r[c.date]) > newest) newest = String(r[c.date]);
       if (d && !mc[d]) mc[d] = { mc: String(r[c.dock]), date: day(String(r[c.date]).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')) };
     });
     if (part.length < 5000) break;
@@ -846,7 +848,8 @@ async function runSync() {
           dot_number: Number(x.dot), legal_name: x.name || null, dba_name: x.dba || null, phone: digits(x.phone), cell_phone: digits(x.cellPhone),
           email: x.email || null, officer: x.officer || null, power_units: x.powerUnits, drivers: x.drivers, tractors: x.tractors,
           trucks: x.straightTrucks, trailers: x.trailers, equipment: x.equipment, cargo: x.cargo, city: x.city || null, state: x.state || null,
-          mc_n: Number(digits(mc[x.dot].mc)) || null, granted_date: mc[x.dot].date
+          mc_n: Number(digits(mc[x.dot].mc)) || null, granted_date: mc[x.dot].date,
+          auth_status: 'Active', auth_checked: to
         });
       });
       if (list.length) await sbUpsert('census?on_conflict=dot_number', list);
@@ -859,7 +862,38 @@ async function runSync() {
     const first = state && state.from && state.from < from ? state.from : from;
     await sbUpsert('sync_state?on_conflict=key', [{ key: 'granted', value: { from: first, to: to }, updated_at: new Date().toISOString() }]);
   }
-  return { ok: true, complete: complete, window: { from: from, to: to }, found: all.length, saved: added, remaining: todo.length - done };
+  let recheck = null;
+  try { if (left() > 9000) recheck = await refreshStatuses(left, to); } catch (e) { recheck = { error: String(e.message || e) }; }
+  return { ok: true, complete: complete, window: { from: from, to: to }, found: all.length, saved: added, remaining: todo.length - done, newestFmcsaDate: newest, recheck: recheck };
+}
+
+// Re-check the status of recently saved carriers (a granted MC can go Inactive / revoked later)
+async function refreshStatuses(left, today) {
+  let checked = 0, changed = 0;
+  const r = await sb('census?select=dot_number,mc_n&granted_date=gte.' + isoDaysAgo(30) + '&or=(auth_checked.is.null,auth_checked.lt.' + today + ')&order=auth_checked.asc.nullsfirst&limit=1500', { ms: 10000 });
+  const rows = await r.json();
+  for (let i = 0; i < rows.length && left() > 7000; i += 120) {
+    const g = rows.slice(i, i + 120);
+    const wn = [];
+    const au = await loadAuthority(g.map((x) => String(x.dot_number)), wn);
+    if (wn.some((m) => /failed/i.test(m))) break;
+    const by = {};
+    g.forEach((x) => {
+      const l = au.ok ? (au.map[stripZeros(x.dot_number)] || []) : [];
+      const st = statusOf(l, String(x.mc_n || ''), au.statusCol, au.typeCol);
+      (by[st] = by[st] || []).push(x.dot_number);
+    });
+    for (const st of Object.keys(by)) {
+      await sb('census?dot_number=in.(' + by[st].join(',') + ')', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ auth_status: st, auth_checked: today }), ms: 8000
+      });
+      if (st !== 'Active') changed += by[st].length;
+    }
+    checked += g.length;
+  }
+  return { checked: checked, notActive: changed };
 }
 
 // Is this date range already in the database? (the last sync must be less than 48 hours old)
@@ -1015,7 +1049,7 @@ module.exports = async (req, res) => {
     if (fast) {
       // already synced: answer straight from Supabase
       const filter = censusFilter(req.query, 'granted', '', '', from, to);
-      const r = await sb('census?select=' + SELECT + ',granted_date&granted_date=gte.' + from + '&granted_date=lte.' + to + '&' + filter + '&order=granted_date.desc,dot_number.asc&limit=' + PAGE + '&offset=' + offset, { headers: offset === 0 ? { Prefer: 'count=exact' } : {}, ms: 28000 });
+      const r = await sb('census?select=' + SELECT + ',granted_date&granted_date=gte.' + from + '&granted_date=lte.' + to + '&auth_status=eq.Active&' + filter + '&order=granted_date.desc,dot_number.asc&limit=' + PAGE + '&offset=' + offset, { headers: offset === 0 ? { Prefer: 'count=exact' } : {}, ms: 28000 });
       raw = await r.json();
       if (offset === 0) {
         const n = parseInt(String(r.headers.get('content-range') || '').split('/')[1], 10);
@@ -1073,13 +1107,17 @@ module.exports = async (req, res) => {
 
     // Authority filter (optional): only when the user picked Active / Inactive
     const authWanted = String(req.query.auth || '').toLowerCase();
-    if (authWanted || (!fast && req.query.noauth !== '1')) {
+    if (authWanted || fast || req.query.noauth !== '1') {
       const au = await loadAuthority(rows.map((x) => x.dot), warnings);
       rows.forEach((x) => {
         const list = au.ok ? (au.map[stripZeros(x.dot)] || []) : [];
         x.authority = list.length ? statusOf(list, stripZeros(x.mc), au.statusCol, au.typeCol) : 'Unknown';
       });
-      if (authWanted) {
+      if (fast) {
+        // saved rows are only shown if the MC is still Active in FMCSA right now
+        if (au.ok) { outRows = rows.filter((x) => x.authority === 'Active'); drop.auth = rows.length - outRows.length; if (drop.auth) total = null; }
+        else { rows.forEach((x) => { x.authority = 'Active'; }); warnings.push('Live authority check was not available, showing the last daily-verified status.'); }
+      } else if (authWanted) {
         if (au.ok) { outRows = rows.filter((x) => x.authority.toLowerCase() === authWanted); drop.auth = rows.length - outRows.length; }
         else if (rows.length) warnings.push('Authority filter ignored because authority data could not be loaded.');
       }
