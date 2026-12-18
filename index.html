@@ -534,6 +534,99 @@ a.pl-ct:hover{background:#fff1f1;text-decoration:none}
 .cdopen{color:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 .cdopen:hover{text-decoration:underline}
 .cc-trk{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 18px;padding:0 4px}
+
+/* ===== carrier card: reference design ===== */
+.cc.cx{max-width:1000px;border-radius:22px;box-shadow:0 2px 10px rgba(15,23,42,.06)}
+.cx .cx-i{width:1em;height:1em;vertical-align:-.14em;flex:none}
+.cx .cx-h{align-items:center;padding:18px 24px 16px}
+.cx .cx-hl{display:flex;align-items:center;gap:16px}
+.cx .cx-logo{font-size:54px;color:#16a34a;line-height:1;display:flex}
+.cx .cx-logo .cx-i{width:1em;height:1em;stroke-width:1.6}
+.cx .cc-st{display:flex;align-items:center;gap:6px;font-weight:700}
+.cx .cx-auth{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:12.5px;font-weight:700}
+.cx .cc-chip.cc-ok{background:#ecfdf3;border-color:#bbf7d0;color:#15803d}
+.cx .cx-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;font-size:13px;font-weight:700}
+.cx .cc-b{padding:16px 24px 8px}
+.cx .rk-score{border-radius:16px;padding:16px 20px;gap:16px;margin-bottom:12px}
+.cx .rk-score.g{background:#ecfdf3;border-color:#bbf7d0}
+.cx .rk-score.y{background:#fffbeb;border-color:#fde68a}
+.cx .rk-score.r{background:#fef2f2;border-color:#fecaca}
+.cx .rk-n{font-size:44px;min-width:110px;padding:10px 14px;border-radius:16px;letter-spacing:-.02em}
+.cx .rk-n.g{background:#15803d}
+.cx .rk-score b{font-size:18px}
+.cx .rk-bar{height:10px;margin-top:2px}
+.cx .cx-risk{background:#f8fafc;border:1px solid #e5e7eb;border-radius:16px;padding:14px 18px;margin:0 0 14px}
+.cx .cx-rt{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;color:#111827;margin-bottom:10px}
+.cx .cx-rt .cx-i{color:#16a34a;width:1.2em;height:1.2em}
+.cx .cx-nf{display:flex;align-items:center;gap:8px;font-weight:800;color:#15803d;font-size:15px;margin-bottom:6px}
+.cx .cx-ck{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;margin-left:8px;vertical-align:middle;flex:none}
+.cx .cx-nf .cx-ck{margin-left:0}
+.cx .cx-ck.ok{background:#16a34a;color:#fff}
+.cx .cx-ck.bad{background:#dc2626;color:#fff}
+.cx .cx-ck .cx-i{width:13px;height:13px;stroke-width:3.2}
+.cx .cx-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 18px}
+.cx .cx-t{background:#f8fafc;border:1px solid #e5e7eb;border-radius:16px;padding:14px 18px}
+.cx .cx-tl{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:#374151;margin-bottom:6px}
+.cx .cx-tl .cx-i{color:#16a34a;width:1.25em;height:1.25em}
+.cx .cx-tv{font-size:24px;font-weight:800;color:#111827;display:flex;align-items:center;flex-wrap:wrap}
+.cx .cx-sech{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;color:#111827;margin:4px 0 10px}
+.cx .cx-sech .cx-i{color:#4b5563;width:1.2em;height:1.2em}
+.cx .cx-box{border:1px solid #e5e7eb;border-radius:16px;overflow:hidden;margin:0 0 14px;background:#fff}
+.cx .cx-grid3{display:grid;grid-template-columns:repeat(3,1fr)}
+.cx .cx-cols>div{padding:12px 20px;border-right:1px solid #e5e7eb}
+.cx .cx-cols>div:last-child,.cx .cx-grid3>.cx-c:nth-child(3n){border-right:0}
+.cx .cx-f{padding:8px 0}
+.cx .cx-l{font-size:14px;color:#4b5563;font-weight:500}
+.cx .cx-v{font-size:17px;font-weight:700;color:#111827;margin-top:2px;word-break:break-word;display:flex;align-items:center;flex-wrap:wrap}
+.cx .cx-v a{color:#d91f26;font-weight:600}
+.cx .cx-info{display:inline-flex;margin-left:8px;color:#6b7280;border:1px solid #d1d5db;border-radius:50%;width:24px;height:24px;align-items:center;justify-content:center;cursor:help}
+.cx .cx-info .cx-i{width:15px;height:15px}
+.cx .cpb{margin-left:10px;padding:4px 8px;border-radius:10px;display:inline-flex;align-items:center;font-size:14px}
+.cx .cpb .cx-i{width:14px;height:14px}
+.cx .cx-cargo{margin:0 0 14px;gap:8px}
+.cx .cx-cargo .cc-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-size:13px;font-weight:500;background:#fff;border:1px solid #d1d5db;border-radius:99px}
+.cx .cx-cargo .cc-chip.cx-pri{background:#ecfdf3;border-color:#bbf7d0;color:#15803d;font-weight:700}
+.cx .cx-bar{display:flex;align-items:center;gap:8px;background:#f1f5f9;padding:12px 18px;font-weight:800;font-size:16px;color:#111827;border-bottom:1px solid #e5e7eb}
+.cx .cx-bar .cx-i{width:1.2em;height:1.2em;color:#4b5563}
+.cx .cx-contact .cx-grid3{padding:4px 0}
+.cx .cx-c{display:flex;align-items:flex-start;gap:12px;padding:12px 18px;border-right:1px solid #e5e7eb}
+.cx .cx-c .cx-l{font-size:13px}
+.cx .cx-c .cx-v{font-size:16px}
+.cx .cx-c>div:last-child{min-width:0}
+.cx .cx-c .cx-v{flex-wrap:nowrap;overflow-wrap:anywhere}
+.cx .cx-c .cx-v>a,.cx .cx-c .cx-v>span{min-width:0}
+.cx .cx-tbls .cc-tbl:last-child th:first-child,.cx .cx-tbls .cc-tbl:last-child td:first-child{text-align:center;font-weight:500}
+.cx .cx-cic{width:34px;height:34px;border-radius:50%;background:#dcfce7;color:#16a34a;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.cx .cx-cic.none{background:none}
+.cx .cx-cic .cx-i{width:17px;height:17px}
+.cx .cx-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 14px}
+.cx .cx-s{display:flex;align-items:center;gap:14px;border:1px solid #d1fae5;background:#f0fdf4;border-radius:16px;padding:14px 18px}
+.cx .cx-sic{width:46px;height:46px;border-radius:50%;background:#dcfce7;color:#16a34a;display:inline-flex;align-items:center;justify-content:center}
+.cx .cx-sic .cx-i{width:22px;height:22px}
+.cx .cx-s b{display:block;font-size:24px;font-weight:800;color:#111827;line-height:1.1}
+.cx .cx-s span:not(.cx-sic){font-size:13px;color:#4b5563}
+.cx .cx-tbls{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 12px}
+.cx .cx-tbls .cc-tbl{border:1px solid #e5e7eb;border-radius:14px;border-collapse:separate;border-spacing:0;overflow:hidden;font-size:14px}
+.cx .cx-tbls .cc-tbl th{background:#fff;text-transform:none;letter-spacing:0;font-size:14px;font-weight:700;color:#111827;padding:10px}
+.cx .cx-tbls .cc-tbl td{padding:10px;border-top:1px solid #e5e7eb}
+.cx .cc-act{padding:10px 24px 22px}
+.cx .cc-act button,.cx .cc-act a{display:inline-flex;align-items:center;gap:7px}
+.cx .cc-act .cx-i{width:16px;height:16px}
+.cx .cc-sec{font-size:15px;letter-spacing:0;text-transform:none;color:#111827;font-weight:800;border-bottom:0;margin:12px 0 8px}
+@media(max-width:760px){
+ .cx .cx-tiles,.cx .cx-stats,.cx .cx-tbls,.cx .cx-grid3{grid-template-columns:1fr}
+ .cx .cx-cols>div,.cx .cx-c{border-right:0;border-bottom:1px solid #e5e7eb}
+ .cx .cx-cols>div:last-child{border-bottom:0}
+ .cx .cx-logo{font-size:42px}.cx .cx-tv{font-size:21px}.cx .rk-n{font-size:36px;min-width:88px}
+ .cx .cc-h h2{font-size:19px}.cx .cc-b{padding:14px 14px 6px}.cx .cc-act{padding:8px 14px 18px}
+}
+html.dark .cx .cx-risk,html.dark .cx .cx-t{background:#0f1a30;border-color:#243049}
+html.dark .cx .cx-box{background:#0b1426;border-color:#243049}
+html.dark .cx .cx-bar{background:#12203a;border-color:#243049;color:#e5e7eb}
+html.dark .cx .cx-cols>div,html.dark .cx .cx-c{border-color:#243049}
+html.dark .cx .cx-s{background:#0f2a1f;border-color:#14532d}
+html.dark .cx .cx-v,html.dark .cx .cx-tv,html.dark .cx .cx-sech,html.dark .cx .cx-rt,html.dark .cx .cx-s b{color:#f3f4f6}
+html.dark .cx .cx-l,html.dark .cx .cx-tl{color:#9ca3af}
 </style>
 </head>
 <body>
@@ -1162,15 +1255,16 @@ function ccFlags(c) {
   if (since) { var mo = Math.floor((Date.now() - since.getTime()) / 2629800000); if (mo >= 0 && mo < 6) f.push(['warn', 'New carrier (' + mo + ' mo)']); }
   if (!(c.powerUnits > 0)) f.push(['warn', 'No power units listed']);
   if (c.crashTotal > 0) f.push(['warn', c.crashTotal + ' crash' + (c.crashTotal > 1 ? 'es' : '') + ' on record']);
-  if (!f.length) return '<div class="cc-flags"><span class="cc-chip cc-ok">✔ No major risk flags</span></div>';
+  if (!f.length) return '<div class="cc-flags"><span class="cc-chip cc-ok cx-pill">' + ic('down') + 'No major risk flags</span></div>';
   return '<div class="cc-flags">' + f.map(function (x) { return '<span class="cc-chip cc-' + x[0] + '">' + (x[0] === 'bad' ? '⚠ ' : '') + esc(x[1]) + '</span>'; }).join('') + '</div>';
 }
 function ccFleet(c) {
-  var f = c.fleet, h = '<div class="cc-sec">Fleet</div><div class="cc-fl"><div><b>' + (c.drivers || 0) + '</b><span>Drivers</span></div>' +
-    (f ? '<div><b>' + f.cdl + '</b><span>CDL drivers</span></div>' : '') + '<div><b>' + (c.powerUnits || 0) + '</b><span>Power units</span></div></div>';
-  if (f) h += '<table class="cc-tbl"><tr><th></th><th>Tractors</th><th>Trailers</th><th>Trucks</th></tr>' +
-    '<tr><td>Owned</td><td>' + f.owned.tractors + '</td><td>' + f.owned.trailers + '</td><td>' + f.owned.trucks + '</td></tr>' +
-    '<tr><td>Leased</td><td>' + f.leased.tractors + '</td><td>' + f.leased.trailers + '</td><td>' + f.leased.trucks + '</td></tr></table>';
+  var f = c.fleet, st = function (icn, n, l) { return '<div class="cx-s"><span class="cx-sic">' + ic(icn) + '</span><div><b>' + n + '</b><span>' + l + '</span></div></div>'; };
+  var h = '<div class="cx-stats">' + st('truck', c.drivers || 0, 'Drivers') + (f ? st('car', f.cdl, 'CDL drivers') : '') + st('zap', c.powerUnits || 0, 'Power units') + '</div>';
+  if (f) h += '<div class="cx-tbls"><table class="cc-tbl"><tr><th></th><th>Tractors</th></tr>' +
+    '<tr><td>Owned</td><td>' + f.owned.tractors + '</td></tr><tr><td>Leased</td><td>' + f.leased.tractors + '</td></tr></table>' +
+    '<table class="cc-tbl"><tr><th>Trailers</th><th>Trucks</th></tr>' +
+    '<tr><td>' + f.owned.trailers + '</td><td>' + f.owned.trucks + '</td></tr><tr><td>' + f.leased.trailers + '</td><td>' + f.leased.trucks + '</td></tr></table></div>';
   return h;
 }
 function ccMsg(c) {
@@ -1188,44 +1282,74 @@ function ccCopy(i, btn) {
   else { prompt('Copy:', t); }
 }
 function ccD(v) { var d = ccDate(v); return d ? (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() : (v || ''); }
-function cpBtn(t) { t = String(t == null ? '' : t).trim(); return t && t !== '—' ? '<button type="button" class="cpb" data-cp="' + esc(t) + '" title="Copy" aria-label="Copy">📋</button>' : ''; }
+var IC = {
+  factory: '<path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  briefcase: '<rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>', x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>', down: '<path d="m6 9 6 6 6-6"/>'
+};
+function ic(n) { return '<svg class="cx-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || '') + '</svg>'; }
+function cxCk(good) { return '<span class="cx-ck ' + (good ? 'ok' : 'bad') + '">' + ic(good ? 'check' : 'x') + '</span>'; }
+function cpBtn(t) { t = String(t == null ? '' : t).trim(); return t && t !== '—' ? '<button type="button" class="cpb" data-cp="' + esc(t) + '" title="Copy" aria-label="Copy">' + ic('copy') + '</button>' : ''; }
 function ccF(l, v, raw, cp) { var t = cp != null ? cp : (raw ? '' : v); return '<div><div class="lbl">' + l + '</div><div class="val">' + (raw ? v : esc(v || '—')) + cpBtn(t) + '</div></div>'; }
+function ccI(l, v, raw, cp, tip) {
+  var t = cp != null ? cp : (raw ? '' : v);
+  return '<div class="cx-f"><div class="cx-l">' + l + '</div><div class="cx-v">' + (raw ? v : esc(v || '—')) + cpBtn(t) + (tip ? '<span class="cx-info" title="' + esc(tip) + '">' + ic('info') + '</span>' : '') + '</div></div>';
+}
+function ccC(icn, l, v, cp) {
+  return '<div class="cx-c">' + (icn ? '<span class="cx-cic">' + ic(icn) + '</span>' : '<span class="cx-cic none"></span>') + '<div><div class="cx-l">' + l + '</div><div class="cx-v">' + v + cpBtn(cp) + '</div></div></div>';
+}
 function card(c, idx) {
   var a = c.authorized, n = ins(c), act = c.common === 'Active';
   var since = ccDate(c.authSince || c.censusAddDate);
   var tel = function (x) { return x ? '<a href="tel:' + esc(String(x).replace(/\D/g, '')) + '">' + esc(x) + '</a>' : '—'; };
   var mail = c.email ? '<a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : '—';
-  var map = function (x) { return x ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/' + encodeURIComponent(x) + '">' + esc(x) + ' ↗</a>' : '—'; };
+  var map = function (x) { return x ? '<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/' + encodeURIComponent(x) + '">' + esc(x) + ' ' + ic('ext') + '</a>' : '—'; };
   var officers = [c.officer1, c.officer2].filter(Boolean).join(', ');
   var wa = String(c.cellPhone || c.phone || '').replace(/\D/g, '');
   if (wa.length === 10) wa = '1' + wa;
-  return '<div class="cc"><div class="cc-h"><div><h2>' + esc(c.name) + cpBtn(c.name) + '</h2>' +
+  var stat = c.authUnverified ? (String(c.statusCode || '').toUpperCase() === 'A' ? 'Active' : '—') : act ? 'Active' : 'Inactive';
+  var tile = function (icn, l, v, sub) { return '<div class="cx-t"><div class="cx-tl">' + ic(icn) + l + '</div><div class="cx-tv">' + v + '</div><div class="small">' + sub + '</div></div>'; };
+  var cargo = (c.cargo || []).length ? '<div class="cc-cargo cx-cargo">' + c.cargo.map(function (x, k) { return '<span class="cc-chip' + (k === 0 ? ' cx-pri' : '') + '">' + (k === 0 ? ic('briefcase') : '') + esc(x) + '</span>'; }).join('') + '</div>' : '';
+  return '<div class="cc cx"><div class="cc-h cx-h"><div class="cx-hl"><div class="cx-logo">' + ic('factory') + '</div><div><h2>' + esc(c.name) + cpBtn(c.name) + '</h2>' +
     (c.legalName && c.legalName !== c.name ? '<div class="sub">Legal name: ' + esc(c.legalName) + cpBtn(c.legalName) + '</div>' : '') +
-    (c.authUnverified ? '<div class="cc-st cc-warn">⏳ Authority not verified yet (new carrier)</div>' : '<div class="cc-st ' + (act ? 'cc-ok' : 'cc-bad') + '">' + (act ? '✔' : '✖') + ' Common Authority: ' + esc(c.common) + '</div>') +
-    (since ? '<div class="small" style="margin-top:4px">Active for <b>' + ccAge(since) + '</b> · since ' + (since.getMonth() + 1) + '/' + since.getDate() + '/' + since.getFullYear() + '</div>' : '') + '</div>' +
-    '<div class="cc-chips">' + (c.authUnverified ? '<span class="cc-chip cc-warn">Authority not verified</span>' : '<span class="cc-chip ' + (a ? 'cc-ok' : 'cc-bad') + '">' + (a ? 'Authorized to operate' : 'Not authorized') + '</span>') +
+    (c.authUnverified ? '<div class="cc-st cc-warn">⏳ Authority not verified yet (new carrier)</div>' : '<div class="cc-st ' + (act ? 'cc-ok' : 'cc-bad') + '">' + ic(act ? 'check' : 'x') + ' Common Authority: ' + esc(c.common) + '</div>') +
+    (since ? '<div class="small" style="margin-top:4px">Active for <b>' + ccAge(since) + '</b> · since ' + (since.getMonth() + 1) + '/' + since.getDate() + '/' + since.getFullYear() + '</div>' : '') + '</div></div>' +
+    '<div class="cc-chips">' + (c.authUnverified ? '<span class="cc-chip cc-warn">Authority not verified</span>' : '<span class="cc-chip ' + (a ? 'cc-ok' : 'cc-bad') + ' cx-auth">' + ic(a ? 'shield' : 'x') + (a ? 'Authorized to operate' : 'Not authorized') + '</span>') +
     (c.oos ? '<span class="cc-chip cc-bad">Out of service</span>' : '') + '</div></div>' +
-    '<div class="cc-b">' + ccFlags(c) + '<div class="cc-tiles">' +
-    '<div><div class="lbl">Insurance</div><div class="cc-tv ' + (n.bad ? 'bad' : 'ok') + '">' + n.t + cpBtn(n.t + ' - ' + n.s) + '</div><div class="small">' + esc(n.s) + '</div></div>' +
-    '<div><div class="lbl">Fleet size</div><div class="cc-tv">' + c.powerUnits + ' Power Units' + cpBtn(c.powerUnits + ' power units, ' + c.drivers + ' drivers') + '</div><div class="small">' + c.drivers + ' Drivers</div></div>' +
-    '<div><div class="lbl">Authority</div><div class="cc-tv">' + (c.authUnverified ? 'Not verified' : act ? 'Active' : 'Inactive') + '</div><div class="small">Contract: ' + esc(c.contract) + ' · Broker: ' + esc(c.broker) + '</div></div></div>' +
-    '<div class="cc-sec">Identifiers &amp; classification</div><div class="cc-g">' +
-    ccF('USDOT', c.dot) + ccF('MC docket', (c.mc || []).join(', ')) + ccF('Status', c.authUnverified ? (String(c.statusCode || '').toUpperCase() === 'A' ? 'Active' : '—') : act ? 'Active' : 'Inactive') +
-    ccF('Operation class', c.operationClass) + ccF('Carrier operation', c.operation) + ccF('Business org', c.businessOrg) +
-    ccF('MCS-150 date', ccD(c.mcs150Date)) + ccF('Active since', ccD(c.authSince || c.censusAddDate)) + ccF('Reported mileage', (c.mileage || '0') + ' mi') +
-    ccF('Safety rating', c.safetyRating || 'Not rated') + ccF('Crashes', String(c.crashTotal || 0)) + '</div>' +
-    '<div class="cc-sec">Cargo</div><div class="cc-cargo">' +
-    ((c.cargo || []).length ? c.cargo.map(function (x) { return '<span class="cc-chip">' + esc(x) + '</span>'; }).join('') : '<span class="small">—</span>') + '</div>' +
-    '<div class="cc-sec">Contact information' + (c.enriching ? ' <span class="small" style="text-transform:none;letter-spacing:0">(loading…)</span>' : '') + '</div><div class="cc-g">' +
-    ccF('Primary officer', officers) + ccF('Email', mail, 1, c.email) + ccF('Phone', tel(c.phone), 1, c.phone) +
-    ccF('Cell phone', tel(c.cellPhone), 1, c.cellPhone) + ccF('Physical address', map(c.address), 1, c.address) + ccF('Mailing address', map(c.mailing), 1, c.mailing) + '</div>' +
+    '<div class="cc-b">' + ccFlags(c) +
+    '<div class="cx-tiles">' +
+    tile('shield', 'Insurance', esc(n.t) + cxCk(!n.bad), esc(n.s)) +
+    tile('truck', 'Fleet Size', c.powerUnits + ' Power Units' + cxCk(c.powerUnits > 0), c.drivers + ' Drivers') +
+    tile('factory', 'Authority', (c.authUnverified ? 'Not verified' : act ? 'Active' : 'Inactive') + (c.authUnverified ? '' : cxCk(act)), 'Contract: ' + esc(c.contract) + ' · Broker: ' + esc(c.broker)) + '</div>' +
+    '<div class="cx-sech">' + ic('users') + 'Identifiers &amp; Classification</div><div class="cx-box"><div class="cx-grid3 cx-cols">' +
+    '<div>' + ccI('USDOT', c.dot) + ccI('Operation Class', c.operationClass) + ccI('MCS-150 Date', ccD(c.mcs150Date)) + ccI('Safety Rating', c.safetyRating || 'Not rated', 0, '', 'FMCSA compliance-review rating. "Not rated" means the carrier has not had one.') + '</div>' +
+    '<div>' + ccI('MC Docket', (c.mc || []).join(', ')) + ccI('Carrier Operation', c.operation) + ccI('Active Since', ccD(c.authSince || c.censusAddDate)) + ccI('Crashes', String(c.crashTotal || 0), 0, '', 'Crashes on record in the FMCSA crash file.') + '</div>' +
+    '<div>' + ccI('Status', esc(stat) + (stat === 'Active' ? cxCk(true) : ''), 1, '') + ccI('Business Org', c.businessOrg) + ccI('Reported Mileage', (c.mileage || '0') + ' mi', 0, '', 'Mileage the carrier reported on its MCS-150 filing.') + '</div>' +
+    '</div></div>' + cargo +
+    '<div class="cx-box cx-contact"><div class="cx-bar">' + ic('mail') + 'Contact Information' + (c.enriching ? ' <span class="small" style="font-weight:400">(loading…)</span>' : '') + '</div><div class="cx-grid3">' +
+    ccC('user', 'Primary Officer', esc(officers || '—'), officers) + ccC('mail', 'Email', mail, c.email) + ccC('phone', 'Phone', tel(c.phone), c.phone) +
+    ccC('phone', 'Cell Phone', tel(c.cellPhone), c.cellPhone) + ccC('pin', 'Physical Address', map(c.address), '') + ccC('', 'Mailing Address', map(c.mailing), '') + '</div></div>' +
     (!c.email && !c.phone && !c.cellPhone && !c.enriching ? ccNoContact(c, idx) : '') +
-    ccFleet(c) + '</div><div class="cc-act"><button type="button" onclick="save(' + idx + ')">Save lead</button>' +
-    (c.phone || c.cellPhone ? '<a class="alt btn-call" href="tel:' + esc(String(c.phone || c.cellPhone).replace(/\D/g, '')) + '">📞 Call</a>' : '') +
-    (wa ? '<a class="alt btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(ccMsg(c) + '\n\nM&H Dispatch Solutions') + '">💬 WhatsApp</a>' : '') +
-    '<a class="alt" target="_blank" rel="noopener" href="https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=' + encodeURIComponent(c.dot) + '">SAFER ↗</a>' +
-    '<button type="button" class="alt btn-mail" onclick="ccEmail(' + idx + ')">✉ Send email</button>' +
-    '<button type="button" class="alt" onclick="ccProf(' + idx + ')">📋 Carrier profile</button>' + '<button type="button" class="alt btn-copy" onclick="ccCopyAll(' + idx + ', this)">📋 Copy all details</button>' + '<button type="button" class="alt btn-copy" onclick="ccCopy(' + idx + ', this)">📋 Copy message</button>' + '</div></div>';
+    ccFleet(c) + '</div><div class="cc-act"><button type="button" onclick="save(' + idx + ')">' + ic('bookmark') + 'Save lead</button>' +
+    (c.phone || c.cellPhone ? '<a class="alt btn-call" href="tel:' + esc(String(c.phone || c.cellPhone).replace(/\D/g, '')) + '">' + ic('phone') + 'Call</a>' : '') +
+    (wa ? '<a class="alt btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(ccMsg(c) + '\n\nM&H Dispatch Solutions') + '">' + ic('chat') + 'WhatsApp</a>' : '') +
+    '<a class="alt" target="_blank" rel="noopener" href="https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=' + encodeURIComponent(c.dot) + '">SAFER ' + ic('ext') + '</a>' +
+    '<button type="button" class="alt btn-mail" onclick="ccEmail(' + idx + ')">' + ic('mail') + 'Send email</button>' +
+    '<button type="button" class="alt" onclick="ccProf(' + idx + ')">' + ic('user') + 'Carrier profile</button>' + '<button type="button" class="alt btn-copy" onclick="ccCopyAll(' + idx + ', this)">' + ic('copy') + 'Copy all details</button>' + '<button type="button" class="alt btn-copy" onclick="ccCopy(' + idx + ', this)">' + ic('copy') + 'Copy message</button>' + '</div></div>';
 }
 function ccNoContact(c, idx) {
   var q = [c.name, c.address].filter(Boolean).join(' ');
@@ -2719,7 +2843,7 @@ tgPopup = function () {
 
 /* ================= carrier details on their own page + copy buttons ================= */
 function cpyText(t, btn) {
-  var ok = function () { if (btn) { var o = btn.textContent; btn.classList.add('done'); btn.textContent = '✓ Copied'; setTimeout(function () { btn.textContent = o; btn.classList.remove('done'); }, 1200); } };
+  var ok = function () { if (btn) { var o = btn.innerHTML; btn.classList.add('done'); btn.textContent = '✓ Copied'; setTimeout(function () { btn.innerHTML = o; btn.classList.remove('done'); }, 1200); } };
   var fb = function () {
     try { var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.focus(); ta.select(); var r = document.execCommand('copy'); document.body.removeChild(ta); if (r) { ok(); return; } } catch (e) {}
     prompt('Copy:', t);
@@ -3086,11 +3210,11 @@ function cdScore(c) {
 var _ccF9 = ccFlags;
 ccFlags = function (c) {
   var r = cdScore(c), rk = rkFlags(c);
-  var head = '<div class="rk-score"><div class="rk-n ' + r.g[2] + '">' + r.s + '</div><div><b>Carrier score: ' + r.g[1] + ' (' + r.g[0] + ')</b><div class="small">Out of 100, from authority, insurance, safety, age and risk signals.</div></div>' +
+  var head = '<div class="rk-score ' + r.g[2] + '"><div class="rk-n ' + r.g[2] + '">' + r.s + '</div><div><b>Carrier score: ' + r.g[1] + ' (' + r.g[0] + ')</b><div class="small">Out of 100, from authority, insurance, safety, age and risk signals.</div></div>' +
     '<div class="rk-bar ' + r.g[2] + '"><i style="width:' + r.s + '%"></i></div>' +
     (r.w.length ? '<div class="rk-why">' + r.w.map(function (x) { return '<span class="cc-chip cc-warn">' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '</div>';
-  var risk = '<div class="cc-sec">Risk check</div>' + (rk.length ? '<div class="cc-flags">' + rk.map(function (x) { return '<span class="cc-chip cc-' + x[0] + '">' + (x[0] === 'bad' ? '⚠ ' : '') + esc(x[1]) + '</span>'; }).join('') + '</div>' : '<div class="cc-flags"><span class="cc-chip cc-ok">✔ No fraud signals found</span></div>') +
-    '<p class="small" style="margin:-4px 0 8px">Compared with your bulk results and saved leads. FMCSA does not publish a history of phone, email or address changes.</p>';
+  var risk = '<div class="cx-risk"><div class="cx-rt">' + ic('shield') + 'Risk Check</div>' + (rk.length ? '<div class="cc-flags">' + rk.map(function (x) { return '<span class="cc-chip cc-' + x[0] + '">' + (x[0] === 'bad' ? '⚠ ' : '') + esc(x[1]) + '</span>'; }).join('') + '</div>' : '<div class="cx-nf">' + cxCk(true) + 'No fraud signals found</div>') +
+    '<p class="small" style="margin:-4px 0 8px">Compared with your bulk results and saved leads. FMCSA does not publish a history of phone, email or address changes.</p></div>';
   return head + _ccF9(c) + risk;
 };
 var _ccFl9 = ccFleet;
