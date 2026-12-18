@@ -296,8 +296,10 @@ async function loadAuthority(dots, warnings) {
 function statusOf(list, mcDigits, statusCol, typeCol) {
   let rows = list;
   if (mcDigits) {
-    const m = list.filter((r) => stripZeros(r.docket_number) === mcDigits);
-    if (m.length) rows = m;
+    // Only this MC's own row counts. Never fall back to the carrier's other dockets,
+    // otherwise a Pending MC looks Active because of an older active authority on the same DOT.
+    rows = list.filter((r) => stripZeros(r.docket_number) === mcDigits);
+    if (!rows.length) return 'Unknown';
   }
   if (typeCol) {
     const carr = rows.filter((r) => !/broker|forwarder/i.test(String(r[typeCol] || '')));
@@ -828,10 +830,16 @@ async function runSync() {
     const fresh = g.filter((d) => !isOld[d]);
     if (fresh.length) {
       const found = await soda({ $where: mp.cols.dot + ' in (' + quoted(fresh) + ')', $limit: 1000 }, 15000, 2);
+      // save only carriers whose own MC is Active right now (Pending / Inactive are skipped)
+      const wn = [];
+      const au = await loadAuthority(fresh, wn);
+      if (wn.some((m) => /failed/i.test(m))) throw new Error(wn.join(' '));
       const seen = {}, list = [];
       found.forEach((raw) => {
         const x = mp.row(raw);
         if (!mc[x.dot] || seen[x.dot]) return;
+        const l = au.ok ? (au.map[x.dot] || []) : [];
+        if (statusOf(l, stripZeros(mc[x.dot].mc), au.statusCol, au.typeCol) !== 'Active') return;
         seen[x.dot] = 1;
         // add_date is not sent on purpose: the date search uses it to know where its live top-up starts
         list.push({
