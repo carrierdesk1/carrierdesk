@@ -358,6 +358,39 @@ function shapeFromCensus(cs) {
   };
 }
 
+// Search by phone / email / officer name in YOUR Supabase census table
+const CONTACT_TYPES = ['phone', 'email', 'officer'];
+async function contactSearch(type, q) {
+  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_KEY;
+  if (!url || !key) throw new Error('SUPABASE_URL / SUPABASE_SERVICE_KEY are not set in Vercel.');
+  const clean = (v) => String(v).replace(/[^A-Za-z0-9@._'\- ]/g, ' ').replace(/\s+/g, ' ').trim();
+  let filter;
+  if (type === 'phone') {
+    let d = q.replace(/\D/g, '');
+    if (d.length === 11 && d[0] === '1') d = d.slice(1);
+    if (d.length !== 10) { const e = new Error('Enter the full 10-digit phone number.'); e.status = 400; throw e; }
+    filter = 'or=(phone.eq.' + d + ',cell_phone.eq.' + d + ')';
+  } else if (type === 'email') {
+    const m = clean(q).toLowerCase().replace(/ /g, '');
+    if (m.length < 3) { const e = new Error('Enter at least 3 characters of the email.'); e.status = 400; throw e; }
+    filter = 'email=ilike.' + encodeURIComponent(m.indexOf('@') !== -1 ? m : '*' + m + '*');
+  } else {
+    const m = clean(q);
+    if (m.length < 3) { const e = new Error('Enter at least 3 characters of the officer name.'); e.status = 400; throw e; }
+    filter = 'officer=ilike.' + encodeURIComponent('*' + m.replace(/ /g, '*') + '*');
+  }
+  const sel = 'dot_number,legal_name,dba_name,phone,cell_phone,email,officer,power_units,drivers,city,state,add_date,mc_n,cargo';
+  const r = await fetch(url.replace(/\/+$/, '') + '/rest/v1/census?select=' + sel + '&' + filter + '&limit=10',
+    { headers: { apikey: key, Authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(7000) });
+  if (!r.ok) throw new Error('Database search failed (' + r.status + '). Run the new indexes from supabase-search-indexes.sql.');
+  return (await r.json()).map((x) => ({
+    dot_number: String(x.dot_number), legal_name: x.legal_name, dba_name: x.dba_name, phone: x.phone, cell_phone: x.cell_phone,
+    email_address: x.email, company_officer_1: x.officer, power_units: x.power_units, total_drivers: x.drivers,
+    phy_city: x.city, phy_state: x.state, add_date: x.add_date, docket1: x.mc_n ? String(x.mc_n) : '', docket1prefix: 'MC',
+    savedCargo: Array.isArray(x.cargo) ? x.cargo : []
+  }));
+}
+
 module.exports = async (req, res) => {
   const key = process.env.FMCSA_WEBKEY;
   if (!key) return res.status(500).json({ error: 'FMCSA_WEBKEY is not set' });
@@ -418,6 +451,32 @@ module.exports = async (req, res) => {
   const type = String(req.query.type || 'mc');
   const q = String(req.query.q || '').trim();
   if (!q) return res.status(400).json({ error: 'missing query' });
+
+  if (CONTACT_TYPES.indexOf(type) !== -1) {
+    try {
+      const until0 = Date.now() + 8500;
+      const rows = await contactSearch(type, q);
+      const out = await Promise.all(rows.map(async (cs, idx) => {
+        const shaped = shapeFromCensus(cs);
+        if (cs.savedCargo && cs.savedCargo.length) shaped.cargo = cs.savedCargo;
+        const au = idx < 5 ? await authorityFor(cs.dot_number, until0) : null;
+        const anyActive = au && (au.common === 'Active' || au.contract === 'Active' || au.broker === 'Active');
+        const anyInactive = au && (au.common === 'Inactive' || au.contract === 'Inactive' || au.broker === 'Inactive');
+        if (au && (anyActive || anyInactive)) {
+          shaped.common = au.common; shaped.contract = au.contract; shaped.broker = au.broker; shaped.authorized = !!anyActive;
+          if (au.bipdOnFile > 0) shaped.insurance.bipdOnFile = au.bipdOnFile;
+          if (au.minCov > 0) shaped.insurance.bipdRequired = au.minCov;
+        } else {
+          shaped.common = 'Not verified'; shaped.authUnverified = true; shaped.authorized = false;
+        }
+        return shaped;
+      }));
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ results: out });
+    } catch (e) {
+      return res.status(e.status || 502).json({ error: e.message || 'Search failed' });
+    }
+  }
 
   // Vercel Hobby = 10s max; stop retrying around 8.5s
   const until = Date.now() + 8500;
