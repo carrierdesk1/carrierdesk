@@ -530,6 +530,10 @@ a.pl-ct:hover{background:#fff1f1;text-decoration:none}
 .rk-why{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .avc{cursor:pointer;border:1px solid #f3c4c6;background:#fff1f1;color:#b3121a;border-radius:99px;padding:4px 12px;font-weight:700;font-size:13px}
 .avc.on{background:#d91f26;color:#fff;border-color:#d91f26}
+
+.cdopen{color:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.cdopen:hover{text-decoration:underline}
+.cc-trk{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 18px;padding:0 4px}
 </style>
 </head>
 <body>
@@ -1431,7 +1435,7 @@ function bRender2() {
     slice.map(function (x) {
       var h2 = '<tr><td><input type="checkbox" class="rs" data-k="' + esc(x._k) + '"' + (bSel[x._k] ? ' checked' : '') + '></td>' +
         '<td class="mono">' + esc(x.mc || '—') + '</td>' +
-        '<td>' + esc(x.name) + '<button type="button" class="ib" data-doc="' + esc(x._k) + '" title="Documents">📄</button>' + (x.dba ? '<div class="small">DBA: ' + esc(x.dba) + '</div>' : '') + '</td>' +
+        '<td><a href="#" class="cdopen" data-dot="' + esc(x.dot) + '" title="Open full carrier details">' + esc(x.name) + '</a><button type="button" class="ib" data-doc="' + esc(x._k) + '" title="Documents">📄</button>' + (x.dba ? '<div class="small">DBA: ' + esc(x.dba) + '</div>' : '') + '</td>' +
         '<td>' + esc(x.officer || '—') + '</td>' +
         '<td>' + bPhone(x) + '</td>' +
         '<td>' + (x.email ? '<a href="mailto:' + esc(x.email) + '">' + esc(x.email) + '</a><button type="button" class="ib cp" data-copy="' + esc(x.email) + '" title="Copy email">⧉</button>' : '—') + '</td>' +
@@ -1796,12 +1800,14 @@ $('tf').addEventListener('submit', function (e) {
       if (!x.ok) { $('tmsg').className = 'err'; $('tmsg').textContent = x.d.error || 'Error'; return; }
       tFound = x.d.results || [];
       $('tmsg').textContent = tFound.length ? tFound.length + ' result(s)' : 'No carrier found.';
-      $('tfound').innerHTML = tFound.map(function (c, i) {
-        return '<div class="tc"><div class="row"><div><b>' + esc(c.name) + '</b><div class="small">MC ' + esc((c.mc || []).join(', ') || '—') + ' · DOT ' + esc(c.dot) + ' · ' + esc(c.phone || c.cellPhone || 'no phone') + '</div><div class="small">' + esc(c.address || '') + '</div></div><button type="button" class="go" onclick="tAdd(' + i + ')">➕ Track this carrier</button></div></div>';
-      }).join('');
+      found = tFound;
+      $('tfound').innerHTML = tFound.map(tCard).join('');
     })
     .catch(function () { $('tmsg').className = 'err'; $('tmsg').textContent = 'Could not reach the server.'; });
 });
+function tCard(c, i) {
+  return card(c, i) + '<div class="cc-trk"><button type="button" class="go" onclick="tAdd(' + i + ')">➕ Track this carrier</button></div>';
+}
 function tAdd(i) {
   var c = tFound[i], l = getTrack();
   if (!c) return;
@@ -2007,6 +2013,10 @@ function dAdapt(c) {
   return { name: c.name, dba: c.legalName && c.legalName !== c.name ? c.legalName : '', mc: (c.mc || []).join(' '), dot: c.dot, officer: c.officer1, phone: c.phone, cellPhone: c.cellPhone, email: c.email, address: c.address,
     powerUnits: c.powerUnits, drivers: c.drivers, authority: c.common, safety: c.safetyRating, crashes: c.crashTotal, ins: b ? 'On File' : 'None', insAmt: b ? c.insurance.bipdOnFile : 0 };
 }
+function dCard(c, i) {
+  var B = function (t, f, cls) { return '<button type="button"' + (cls ? ' class="' + cls + '"' : '') + ' onclick="dPick(' + i + ',\'' + f + '\')">' + t + '</button>'; };
+  return card(c, i) + '<div class="cc-trk">' + B('🔗 FMCSA authority page', 'dLI', 'go') + B('⬇ W-9 PDF', 'dW9', 'go') + B('W-9 request (WhatsApp)', 'dW9msg') + B('⬇ MC letter PDF', 'dMC') + B('Dispatch Agreement', 'dAgr') + B('Profile sheet', 'dProf') + '</div>';
+}
 function dPick(i, fn) { dCur = dn(dAdapt(dFound[i])); window[fn](); }
 $('df').addEventListener('submit', function (e) {
   e.preventDefault();
@@ -2018,11 +2028,8 @@ $('df').addEventListener('submit', function (e) {
       if (!x.ok) { $('dmsg').className = 'err'; $('dmsg').textContent = x.d.error || 'Error'; return; }
       dFound = x.d.results || [];
       $('dmsg').textContent = dFound.length ? dFound.length + ' result(s)' : 'No carrier found.';
-      $('dfound').innerHTML = dFound.map(function (c, i) {
-        var B = function (t, f, cls) { return '<button type="button"' + (cls ? ' class="' + cls + '"' : '') + ' onclick="dPick(' + i + ',\'' + f + '\')">' + t + '</button>'; };
-        return '<div class="tc"><div class="row"><div><b>' + esc(c.name) + '</b><div class="small">MC ' + esc((c.mc || []).join(', ') || '—') + ' · DOT ' + esc(c.dot) + ' · Authority: ' + esc(c.common || '—') + '</div><div class="small">' + esc(c.address || '') + '</div></div></div>' +
-          '<div class="acts">' + B('🔗 FMCSA authority page', 'dLI', 'go') + B('⬇ W-9 PDF', 'dW9', 'go') + B('W-9 request (WhatsApp)', 'dW9msg') + B('⬇ MC letter PDF', 'dMC') + B('Dispatch Agreement', 'dAgr') + B('Profile sheet', 'dProf') + '</div></div>';
-      }).join('');
+      found = dFound;
+      $('dfound').innerHTML = dFound.map(dCard).join('');
     })
     .catch(function () { $('dmsg').className = 'err'; $('dmsg').textContent = 'Could not reach the server.'; });
 });
@@ -3251,6 +3258,23 @@ $('mlReset').onclick = function () {
       .catch(function (err) { box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button><p>' + esc(err.message) + '</p></div>'; });
   });
 })();
+
+/* ===== one carrier card design everywhere (dashboard, tracker, documents, bulk table) ===== */
+$('tfound').addEventListener('click', function () { found = tFound; }, true);
+$('dfound').addEventListener('click', function () { found = dFound; }, true);
+var _ccRender0 = ccRender;
+ccRender = function () {
+  if (found === tFound && tFound.length) $('tfound').innerHTML = tFound.map(tCard).join('');
+  else if (found === dFound && dFound.length) $('dfound').innerHTML = dFound.map(dCard).join('');
+  else _ccRender0();
+};
+/* clicking a carrier name in the bulk table opens the full carrier page */
+document.addEventListener('click', function (e) {
+  var a = e.target.closest ? e.target.closest('.cdopen') : null; if (!a) return;
+  e.preventDefault();
+  $('type').value = 'dot'; $('q').value = a.getAttribute('data-dot') || '';
+  $('f').dispatchEvent(new Event('submit', { cancelable: true }));
+});
 </script>
 </body>
 </html>
