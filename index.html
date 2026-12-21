@@ -593,7 +593,9 @@ a.pl-ct:hover{background:#fff1f1;text-decoration:none}
 .cx .cx-c .cx-l{font-size:13px}
 .cx .cx-c .cx-v{font-size:16px}
 .cx .cx-c>div:last-child{min-width:0}
-.cx .cx-c .cx-v{flex-wrap:nowrap;overflow-wrap:anywhere}
+.cx .cx-c .cx-v{flex-wrap:wrap;overflow-wrap:normal;word-break:normal;font-size:14.5px}
+.cx .cx-c .cx-v>a:first-child{white-space:nowrap}
+.cx .cx-c .cpb{margin-left:6px}
 .cx .cx-c .cx-v>a,.cx .cx-c .cx-v>span{min-width:0}
 .cx .cx-tbls .cc-tbl:last-child th:first-child,.cx .cx-tbls .cc-tbl:last-child td:first-child{text-align:center;font-weight:500}
 .cx .cx-cic{width:34px;height:34px;border-radius:50%;background:#dcfce7;color:#16a34a;display:inline-flex;align-items:center;justify-content:center;flex:none}
@@ -628,65 +630,92 @@ html.dark .cx .cx-s{background:#0f2a1f;border-color:#14532d}
 html.dark .cx .cx-v,html.dark .cx .cx-tv,html.dark .cx .cx-sech,html.dark .cx .cx-rt,html.dark .cx .cx-s b{color:#f3f4f6}
 html.dark .cx .cx-l,html.dark .cx .cx-tl{color:#9ca3af}
 
-/* ===== compact size (matches the reference proportions) ===== */
-.cc.cx{max-width:860px;border-radius:18px;font-size:13px}
-.cx .cx-h{padding:12px 18px 10px}
-.cx .cx-hl{gap:12px}
-.cx .cx-logo{font-size:40px}
-.cx .cc-h h2{font-size:20px}
-.cx .cc-st{font-size:12.5px}
-.cx .cx-auth{padding:5px 11px;font-size:11.5px}
-.cx .cc-b{padding:12px 18px 4px}
-.cx .rk-score{border-radius:13px;padding:10px 14px;gap:12px;margin-bottom:9px}
-.cx .rk-n{font-size:32px;min-width:78px;padding:7px 10px;border-radius:12px}
-.cx .rk-score b{font-size:15px}
-.cx .rk-score .small{font-size:11.5px}
-.cx .rk-bar{height:8px}
-.cx .cx-pill{padding:4px 11px;font-size:12px}
-.cx .cx-risk{border-radius:13px;padding:10px 14px;margin:0 0 10px}
-.cx .cx-rt{font-size:14px;margin-bottom:6px}
-.cx .cx-nf{font-size:13px;margin-bottom:4px}
-.cx .cx-risk .small{font-size:11px;margin:0}
-.cx .cx-ck{width:18px;height:18px;margin-left:6px}
-.cx .cx-ck .cx-i{width:11px;height:11px}
-.cx .cx-tiles{gap:10px;margin:0 0 12px}
-.cx .cx-t{border-radius:13px;padding:10px 14px}
-.cx .cx-tl{font-size:12.5px;margin-bottom:3px}
-.cx .cx-tv{font-size:19px}
-.cx .cx-t .small{font-size:11px}
-.cx .cx-sech{font-size:14.5px;margin:2px 0 7px}
-.cx .cx-box{border-radius:13px;margin:0 0 10px}
-.cx .cx-cols>div{padding:8px 16px}
-.cx .cx-f{padding:5px 0}
-.cx .cx-l{font-size:12px}
-.cx .cx-v{font-size:14.5px;margin-top:1px}
-.cx .cx-info{width:20px;height:20px;margin-left:6px}
-.cx .cx-info .cx-i{width:12px;height:12px}
-.cx .cpb{margin-left:7px;padding:3px 6px;border-radius:8px}
-.cx .cpb .cx-i{width:12px;height:12px}
-.cx .cx-cargo{margin:0 0 10px;gap:6px}
-.cx .cx-cargo .cc-chip{padding:5px 11px;font-size:11.5px}
-.cx .cx-bar{padding:8px 14px;font-size:14px}
+/* ===== calibrated to the reference image ===== */
+.cc.cx{max-width:940px;border-radius:18px;font-size:14px;box-shadow:0 2px 12px rgba(15,23,42,.07)}
+.cx .cx-i{width:1em;height:1em}
+.cx .cx-h{padding:14px 20px 12px;border-bottom:1px solid #e5e7eb}
+.cx .cx-hl{gap:16px;align-items:center}
+.cx .cx-logo{font-size:46px;color:#16a34a}
+.cx .cc-h h2{font-size:25px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.cx .cc-st{font-size:14.5px;font-weight:700;margin-top:2px}
+.cx .cx-auth{padding:6px 12px;font-size:12.5px}
+.cx .cc-b{padding:12px 20px 6px}
+.cx .rk-score{border-radius:14px;padding:12px 16px;gap:14px;margin-bottom:10px}
+.cx .rk-n{font-size:38px;min-width:92px;padding:6px 12px;border-radius:14px;line-height:1.15}
+.cx .rk-score b{font-size:17.5px}
+.cx .rk-score .small{font-size:13px}
+.cx .rk-bar{height:10px}
+.cx .cx-pill{padding:5px 13px;font-size:14px}
+.cx .cx-risk{background:#f8fafc;border-radius:14px;padding:12px 16px;margin:0 0 12px}
+.cx .cx-rt{font-size:16px;margin-bottom:8px}
+.cx .cx-rt .cx-i{color:#16a34a;width:1.15em;height:1.15em}
+.cx .cx-nf{font-size:15px;margin-bottom:6px}
+.cx .cx-risk .small{font-size:12.5px;margin:0}
+.cx .cx-ck{width:21px;height:21px;margin-left:8px}
+.cx .cx-ck .cx-i{width:12px;height:12px}
+.cx .cx-tiles{gap:12px;margin:0 0 14px}
+.cx .cx-t{border-radius:14px;padding:12px 16px;background:#f8fafc}
+.cx .cx-tl{font-size:15px;margin-bottom:2px;gap:10px;color:#111827}
+.cx .cx-tl .cx-i{color:#16a34a;width:1.2em;height:1.2em}
+.cx .cx-tv{font-size:23px;line-height:1.25}
+.cx .cx-t .small{font-size:13.5px;color:#374151}
+.cx .cx-sech{font-size:16px;margin:2px 0 8px;gap:9px}
+.cx .cx-sech .cx-i{color:#374151}
+.cx .cx-box{border-radius:14px;margin:0 0 12px}
+.cx .cx-cols>div{padding:6px 18px}
+.cx .cx-f{padding:3px 0 4px}
+.cx .cx-l{font-size:14.5px;color:#111827;font-weight:500;line-height:1.3}
+.cx .cx-v{font-size:19px;font-weight:800;line-height:1.3;margin-top:0}
+.cx .cx-v .cx-ck{width:22px;height:22px}
+.cx .cx-info{width:26px;height:26px;margin-left:8px;background:#fff;border:1px solid #e5e7eb;box-shadow:0 1px 3px rgba(0,0,0,.08);color:#374151}
+.cx .cx-info .cx-i{width:15px;height:15px}
+.cx .cpb{margin-left:10px;padding:5px 7px;border-radius:9px;background:#fff;border:1px solid #e5e7eb;color:#374151;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.cx .cpb .cx-i{width:15px;height:15px}
+.cx h2 .cpb{border-color:#fecaca;margin-left:4px;padding:6px 8px}
+.cc.cx .cpb{background:#fff!important;border:1px solid #e5e7eb!important;color:#374151!important;box-shadow:0 1px 3px rgba(0,0,0,.08)!important}
+.cc.cx h2 .cpb{border-color:#fecaca!important}
+html.dark .cc.cx .cpb{background:#0b1426!important;border-color:#243049!important;color:#e5e7eb!important}
+.cx .cx-cargo{margin:0 0 12px;gap:10px}
+.cx .cx-cargo .cc-chip{padding:7px 14px;font-size:13.5px;font-weight:500;color:#111827;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.cx .cx-cargo .cc-chip.cx-pri{font-weight:800;color:#15803d;gap:8px}
+.cx .cx-cargo .cx-i{width:16px;height:16px}
+.cx .cx-bar{padding:8px 14px;font-size:16px;background:linear-gradient(180deg,#ecfdf3,#f7fffa);border-bottom:0;gap:9px}
+.cx .cx-bar .cx-i{color:#374151}
 .cx .cx-contact .cx-grid3{padding:0}
-.cx .cx-c{gap:10px;padding:9px 14px}
-.cx .cx-c .cx-l{font-size:11.5px}
-.cx .cx-c .cx-v{font-size:13.5px}
-.cx .cx-cic{width:28px;height:28px}
-.cx .cx-cic .cx-i{width:14px;height:14px}
-.cx .cx-stats{gap:10px;margin:0 0 10px}
-.cx .cx-s{gap:10px;border-radius:13px;padding:9px 14px}
-.cx .cx-sic{width:36px;height:36px}
-.cx .cx-sic .cx-i{width:18px;height:18px}
-.cx .cx-s b{font-size:19px}
-.cx .cx-s span:not(.cx-sic){font-size:11.5px}
-.cx .cx-tbls{gap:10px;margin:0 0 8px}
-.cx .cx-tbls .cc-tbl{border-radius:11px;font-size:12.5px}
-.cx .cx-tbls .cc-tbl th{font-size:12.5px;padding:6px}
-.cx .cx-tbls .cc-tbl td{padding:6px}
-.cx .cc-act{padding:6px 18px 16px;gap:8px}
-.cx .cc-act button,.cx .cc-act a{padding:8px 13px;font-size:12.5px;border-radius:10px;gap:6px}
-.cx .cc-act .cx-i{width:14px;height:14px}
-@media(max-width:760px){.cx .cc-b{padding:10px 12px 4px}.cx .cc-act{padding:6px 12px 14px}}
+.cx .cx-c{gap:11px;padding:8px 16px}
+.cx .cx-c .cx-l{font-size:12.5px;font-weight:500;color:#111827}
+.cx .cx-c .cx-v{font-size:15.5px;font-weight:700}
+.cx .cx-cic{width:30px;height:30px;background:#dcfce7;margin-top:2px}
+.cx .cx-cic .cx-i{width:16px;height:16px}
+.cx .cx-stats{gap:12px;margin:0 0 12px}
+.cx .cx-s{gap:12px;border-radius:14px;padding:8px 16px;background:#fff;border-color:#e5e7eb;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.cx .cx-s:first-child{background:#f0fdf4;border-color:#bbf7d0}
+.cx .cx-sic{width:42px;height:42px;background:#ecfdf3}
+.cx .cx-sic .cx-i{width:22px;height:22px}
+.cx .cx-s b{font-size:22px}
+.cx .cx-s span:not(.cx-sic){font-size:13.5px;color:#374151}
+.cx .cx-tbls{gap:14px;margin:0 0 14px}
+.cx .cx-tbls .cc-tbl{border-radius:12px;font-size:14px;width:100%}
+.cx .cx-tbls .cc-tbl th{font-size:14px;font-weight:800;padding:6px 10px;background:#f8fafc;text-align:center}
+.cx .cx-tbls .cc-tbl td{padding:6px 10px;text-align:center;border-top:1px solid #e5e7eb}
+.cx .cx-tbls .cc-tbl:first-child td:first-child{text-align:left}
+.cx .cx-tbls .cc-tbl th{font-weight:800!important;color:#111827!important}
+.cx .cc-act{padding:2px 20px 20px;gap:12px}
+.cx .cc-act button,.cx .cc-act a{height:42px;padding:0 20px;font-size:14.5px;font-weight:700;border-radius:13px;gap:8px;box-shadow:0 1px 4px rgba(0,0,0,.10);background:#fff;color:#111827;border:1px solid #e5e7eb}
+.cx .cc-act .cx-i{width:18px;height:18px}
+.cx .cc-act button:first-child{background:#111827;color:#fff;border-color:#111827}
+.cx .cc-act .btn-call{background:#16a34a!important;color:#fff!important;border-color:#16a34a!important}
+.cx .cc-act .btn-wa{background:#15a050!important;color:#fff!important;border-color:#15a050!important}
+.cx .cc-act .btn-mail{background:#e11d2e!important;color:#fff!important;border-color:#e11d2e!important}
+@media(max-width:760px){
+ .cc.cx{font-size:13px}.cx .cc-h h2{font-size:20px}.cx .cx-logo{font-size:38px}.cx .cx-tv{font-size:20px}.cx .cx-v{font-size:17px}
+ .cx .rk-n{font-size:32px;min-width:78px}.cx .cc-b{padding:10px 12px 4px}.cx .cc-act{padding:4px 12px 16px;gap:8px}
+ .cx .cc-act button,.cx .cc-act a{padding:0 14px;font-size:13.5px;height:40px}
+}
+html.dark .cx .cx-t,html.dark .cx .cx-risk{background:#0f1a30}
+html.dark .cx .cx-s,html.dark .cx .cpb,html.dark .cx .cx-info,html.dark .cx .cc-act button,html.dark .cx .cc-act a{background:#0b1426;color:#f3f4f6;border-color:#243049}
+html.dark .cx .cx-l,html.dark .cx .cx-tl,html.dark .cx .cx-t .small,html.dark .cx .cx-s span:not(.cx-sic){color:#d1d5db}
+html.dark .cx .cx-bar{background:#12203a}
 </style>
 </head>
 <body>
@@ -1320,7 +1349,7 @@ function ccFlags(c) {
 }
 function ccFleet(c) {
   var f = c.fleet, st = function (icn, n, l) { return '<div class="cx-s"><span class="cx-sic">' + ic(icn) + '</span><div><b>' + n + '</b><span>' + l + '</span></div></div>'; };
-  var h = '<div class="cx-stats">' + st('truck', c.drivers || 0, 'Drivers') + (f ? st('car', f.cdl, 'CDL drivers') : '') + st('zap', c.powerUnits || 0, 'Power units') + '</div>';
+  var h = '<div class="cx-stats">' + st('truckS', c.drivers || 0, 'Drivers') + (f ? st('carS', f.cdl, 'CDL drivers') : '') + st('zapS', c.powerUnits || 0, 'Power units') + '</div>';
   if (f) h += '<div class="cx-tbls"><table class="cc-tbl"><tr><th></th><th>Tractors</th></tr>' +
     '<tr><td>Owned</td><td>' + f.owned.tractors + '</td></tr><tr><td>Leased</td><td>' + f.leased.tractors + '</td></tr></table>' +
     '<table class="cc-tbl"><tr><th>Trailers</th><th>Trucks</th></tr>' +
@@ -1343,6 +1372,17 @@ function ccCopy(i, btn) {
 }
 function ccD(v) { var d = ccDate(v); return d ? (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() : (v || ''); }
 var IC = {
+  shieldS: '<path fill="currentColor" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4" stroke="#fff" stroke-width="2.4"/>',
+  factoryS: '<path fill="currentColor" d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M7 18h1M12 18h1M17 18h1" stroke="#fff" stroke-width="2.4"/>',
+  truckS: '<path fill="currentColor" d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path fill="currentColor" d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><path d="M15 18H9"/><circle cx="17" cy="18" r="2" fill="#fff"/><circle cx="7" cy="18" r="2" fill="#fff"/>',
+  usersS: '<circle cx="9" cy="7" r="4" fill="currentColor"/><path fill="currentColor" d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2Z"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  mailS: '<rect width="20" height="16" x="2" y="4" rx="2" fill="currentColor"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" stroke="#fff" stroke-width="1.8"/>',
+  phoneS: '<path fill="currentColor" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  pinS: '<path fill="currentColor" d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3" fill="#fff" stroke="none"/>',
+  briefcaseS: '<rect width="20" height="14" x="2" y="7" rx="2" fill="currentColor"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20" stroke="#fff" stroke-width="1.6"/>',
+  userS: '<circle cx="12" cy="7" r="4" fill="currentColor"/><path fill="currentColor" d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2Z"/>',
+  zapS: '<path fill="currentColor" d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  carS: '<path fill="currentColor" d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2z"/><circle cx="7" cy="17" r="2" fill="#fff"/><circle cx="17" cy="17" r="2" fill="#fff"/>',
   factory: '<path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/>',
   shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
@@ -1383,33 +1423,33 @@ function card(c, idx) {
   if (wa.length === 10) wa = '1' + wa;
   var stat = c.authUnverified ? (String(c.statusCode || '').toUpperCase() === 'A' ? 'Active' : '—') : act ? 'Active' : 'Inactive';
   var tile = function (icn, l, v, sub) { return '<div class="cx-t"><div class="cx-tl">' + ic(icn) + l + '</div><div class="cx-tv">' + v + '</div><div class="small">' + sub + '</div></div>'; };
-  var cargo = (c.cargo || []).length ? '<div class="cc-cargo cx-cargo">' + c.cargo.map(function (x, k) { return '<span class="cc-chip' + (k === 0 ? ' cx-pri' : '') + '">' + (k === 0 ? ic('briefcase') : '') + esc(x) + '</span>'; }).join('') + '</div>' : '';
-  return '<div class="cc cx"><div class="cc-h cx-h"><div class="cx-hl"><div class="cx-logo">' + ic('factory') + '</div><div><h2>' + esc(c.name) + cpBtn(c.name) + '</h2>' +
+  var cargo = (c.cargo || []).length ? '<div class="cc-cargo cx-cargo">' + c.cargo.map(function (x, k) { return '<span class="cc-chip' + (k === 0 ? ' cx-pri' : '') + '">' + (k === 0 ? ic('briefcaseS') : '') + esc(x) + '</span>'; }).join('') + '</div>' : '';
+  return '<div class="cc cx"><div class="cc-h cx-h"><div class="cx-hl"><div class="cx-logo">' + ic('factoryS') + '</div><div><h2>' + esc(c.name) + cpBtn(c.name) + '</h2>' +
     (c.legalName && c.legalName !== c.name ? '<div class="sub">Legal name: ' + esc(c.legalName) + cpBtn(c.legalName) + '</div>' : '') +
     (c.authUnverified ? '<div class="cc-st cc-warn">⏳ Authority not verified yet (new carrier)</div>' : '<div class="cc-st ' + (act ? 'cc-ok' : 'cc-bad') + '">' + ic(act ? 'check' : 'x') + ' Common Authority: ' + esc(c.common) + '</div>') +
-    (since ? '<div class="small" style="margin-top:4px">Active for <b>' + ccAge(since) + '</b> · since ' + (since.getMonth() + 1) + '/' + since.getDate() + '/' + since.getFullYear() + '</div>' : '') + '</div></div>' +
-    '<div class="cc-chips">' + (c.authUnverified ? '<span class="cc-chip cc-warn">Authority not verified</span>' : '<span class="cc-chip ' + (a ? 'cc-ok' : 'cc-bad') + ' cx-auth">' + ic(a ? 'shield' : 'x') + (a ? 'Authorized to operate' : 'Not authorized') + '</span>') +
+    '</div></div>' +
+    '<div class="cc-chips">' + (c.authUnverified ? '<span class="cc-chip cc-warn">Authority not verified</span>' : '<span class="cc-chip ' + (a ? 'cc-ok' : 'cc-bad') + ' cx-auth">' + ic(a ? 'shieldS' : 'x') + (a ? 'Authorized to operate' : 'Not authorized') + '</span>') +
     (c.oos ? '<span class="cc-chip cc-bad">Out of service</span>' : '') + '</div></div>' +
     '<div class="cc-b">' + ccFlags(c) +
     '<div class="cx-tiles">' +
-    tile('shield', 'Insurance', esc(n.t) + cxCk(!n.bad), esc(n.s)) +
-    tile('truck', 'Fleet Size', c.powerUnits + ' Power Units' + cxCk(c.powerUnits > 0), c.drivers + ' Drivers') +
-    tile('factory', 'Authority', (c.authUnverified ? 'Not verified' : act ? 'Active' : 'Inactive') + (c.authUnverified ? '' : cxCk(act)), 'Contract: ' + esc(c.contract) + ' · Broker: ' + esc(c.broker)) + '</div>' +
-    '<div class="cx-sech">' + ic('users') + 'Identifiers &amp; Classification</div><div class="cx-box"><div class="cx-grid3 cx-cols">' +
-    '<div>' + ccI('USDOT', c.dot) + ccI('Operation Class', c.operationClass) + ccI('MCS-150 Date', ccD(c.mcs150Date)) + ccI('Safety Rating', c.safetyRating || 'Not rated', 0, '', 'FMCSA compliance-review rating. "Not rated" means the carrier has not had one.') + '</div>' +
+    tile('shieldS', 'Insurance', esc(n.t) + cxCk(!n.bad), esc(n.s)) +
+    tile('truckS', 'Fleet Size', c.powerUnits + ' Power Units' + cxCk(c.powerUnits > 0), c.drivers + ' Drivers') +
+    tile('factoryS', 'Authority', (c.authUnverified ? 'Not verified' : act ? 'Active' : 'Inactive') + (c.authUnverified ? '' : cxCk(act)), 'Contract: ' + esc(c.contract) + ' · Broker: ' + esc(c.broker)) + '</div>' +
+    '<div class="cx-sech">' + ic('usersS') + 'Identifiers &amp; Classification</div><div class="cx-box"><div class="cx-grid3 cx-cols">' +
+    '<div>' + ccI('USDOT', c.dot) + ccI('Operation Class', c.operationClass) + ccI('MCS-150 Date', ccD(c.mcs150Date)) + ccI('Safety Rating', c.safetyRating || 'Not rated', 0, '', 'FMCSA compliance-review rating. "Not rated" means the carrier has not had one.') + ((c.cargo || []).length ? '' : ccI('Cargo', '')) + '</div>' +
     '<div>' + ccI('MC Docket', (c.mc || []).join(', ')) + ccI('Carrier Operation', c.operation) + ccI('Active Since', ccD(c.authSince || c.censusAddDate)) + ccI('Crashes', String(c.crashTotal || 0), 0, '', 'Crashes on record in the FMCSA crash file.') + '</div>' +
     '<div>' + ccI('Status', esc(stat) + (stat === 'Active' ? cxCk(true) : ''), 1, '') + ccI('Business Org', c.businessOrg) + ccI('Reported Mileage', (c.mileage || '0') + ' mi', 0, '', 'Mileage the carrier reported on its MCS-150 filing.') + '</div>' +
     '</div></div>' + cargo +
-    '<div class="cx-box cx-contact"><div class="cx-bar">' + ic('mail') + 'Contact Information' + (c.enriching ? ' <span class="small" style="font-weight:400">(loading…)</span>' : '') + '</div><div class="cx-grid3">' +
-    ccC('user', 'Primary Officer', esc(officers || '—'), officers) + ccC('mail', 'Email', mail, c.email) + ccC('phone', 'Phone', tel(c.phone), c.phone) +
-    ccC('phone', 'Cell Phone', tel(c.cellPhone), c.cellPhone) + ccC('pin', 'Physical Address', map(c.address), '') + ccC('', 'Mailing Address', map(c.mailing), '') + '</div></div>' +
+    '<div class="cx-box cx-contact"><div class="cx-bar">' + ic('mailS') + 'Contact Information' + (c.enriching ? ' <span class="small" style="font-weight:400">(loading…)</span>' : '') + '</div><div class="cx-grid3">' +
+    ccC('userS', 'Primary Officer', esc(officers || '—'), officers) + ccC('mailS', 'Email', mail, c.email) + ccC('phoneS', 'Phone', tel(c.phone), c.phone) +
+    ccC('phoneS', 'Cell Phone', tel(c.cellPhone), c.cellPhone) + ccC('pinS', 'Physical Address', map(c.address), '') + ccC('', 'Mailing Address', map(c.mailing), '') + '</div></div>' +
     (!c.email && !c.phone && !c.cellPhone && !c.enriching ? ccNoContact(c, idx) : '') +
     ccFleet(c) + '</div><div class="cc-act"><button type="button" onclick="save(' + idx + ')">' + ic('bookmark') + 'Save lead</button>' +
     (c.phone || c.cellPhone ? '<a class="alt btn-call" href="tel:' + esc(String(c.phone || c.cellPhone).replace(/\D/g, '')) + '">' + ic('phone') + 'Call</a>' : '') +
     (wa ? '<a class="alt btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(ccMsg(c) + '\n\nM&H Dispatch Solutions') + '">' + ic('chat') + 'WhatsApp</a>' : '') +
     '<a class="alt" target="_blank" rel="noopener" href="https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=' + encodeURIComponent(c.dot) + '">SAFER ' + ic('ext') + '</a>' +
     '<button type="button" class="alt btn-mail" onclick="ccEmail(' + idx + ')">' + ic('mail') + 'Send email</button>' +
-    '<button type="button" class="alt" onclick="ccProf(' + idx + ')">' + ic('user') + 'Carrier profile</button>' + '<button type="button" class="alt btn-copy" onclick="ccCopyAll(' + idx + ', this)">' + ic('copy') + 'Copy all details</button>' + '<button type="button" class="alt btn-copy" onclick="ccCopy(' + idx + ', this)">' + ic('copy') + 'Copy message</button>' + '</div></div>';
+    '<button type="button" class="alt" onclick="ccProf(' + idx + ')">' + ic('userS') + 'Carrier profile</button>' + '</div></div>';
 }
 function ccNoContact(c, idx) {
   var q = [c.name, c.address].filter(Boolean).join(' ');
@@ -3273,7 +3313,7 @@ ccFlags = function (c) {
   var head = '<div class="rk-score ' + r.g[2] + '"><div class="rk-n ' + r.g[2] + '">' + r.s + '</div><div><b>Carrier score: ' + r.g[1] + ' (' + r.g[0] + ')</b><div class="small">Out of 100, from authority, insurance, safety, age and risk signals.</div></div>' +
     '<div class="rk-bar ' + r.g[2] + '"><i style="width:' + r.s + '%"></i></div>' +
     (r.w.length ? '<div class="rk-why">' + r.w.map(function (x) { return '<span class="cc-chip cc-warn">' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '</div>';
-  var risk = '<div class="cx-risk"><div class="cx-rt">' + ic('shield') + 'Risk Check</div>' + (rk.length ? '<div class="cc-flags">' + rk.map(function (x) { return '<span class="cc-chip cc-' + x[0] + '">' + (x[0] === 'bad' ? '⚠ ' : '') + esc(x[1]) + '</span>'; }).join('') + '</div>' : '<div class="cx-nf">' + cxCk(true) + 'No fraud signals found</div>') +
+  var risk = '<div class="cx-risk"><div class="cx-rt">' + ic('shieldS') + 'Risk Check</div>' + (rk.length ? '<div class="cc-flags">' + rk.map(function (x) { return '<span class="cc-chip cc-' + x[0] + '">' + (x[0] === 'bad' ? '⚠ ' : '') + esc(x[1]) + '</span>'; }).join('') + '</div>' : '<div class="cx-nf">' + cxCk(true) + 'No fraud signals found</div>') +
     '<p class="small" style="margin:-4px 0 8px">Compared with your bulk results and saved leads. FMCSA does not publish a history of phone, email or address changes.</p></div>';
   return head + _ccF9(c) + risk;
 };
