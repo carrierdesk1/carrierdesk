@@ -1112,21 +1112,25 @@ module.exports = async (req, res) => {
       const stCities = Object.keys(GEO.cities).filter((k) => k.slice(-2) === st).map((k) => ({ city: k.slice(0, -3), d: miles(og.p, GEO.cities[k]) })).sort((a, b) => a.d - b.d);
       const dh = parseInt(req.query.dh, 10) || 0;   // maximum deadhead miles (0 = no limit)
       if (dh) stCities.splice(0, stCities.length, ...stCities.filter((x) => x.d <= dh));
-      const base = censusFilter({ state: st, equip: eqW.join('|'), cargo: cgW.join('|'), match: req.query.match, min: req.query.min, max: req.query.max, hasphone: '1', hasemail: req.query.hasemail }, 'lane', '', '', '', '');
+      const base = censusFilter({ state: st, equip: eqW.join('|'), cargo: cgW.join('|'), match: req.query.match, min: req.query.min, max: req.query.max, hasphone: '1', hasemail: req.query.hasemail }, 'lane', '', '', '', '') + '&mc_n=not.is.null';   // only carriers that have an MC number
       // A few carriers from EVERY distance band, so 10 / 50 / 90 mile carriers show together with the 0 mile ones
-      const PER = 15, EDGES = [0.5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 500, Infinity];
+      const EDGES = [0.5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 500, Infinity];
       const groups = [];
       EDGES.forEach((hi, i) => {
         const lo = i ? EDGES[i - 1] : -1;
         const band = stCities.filter((x) => x.d > lo && x.d <= hi);
         for (let k = 0; k < band.length; k += 150) groups.push(band.slice(k, k + 150));
       });
-      const page = Math.max(0, parseInt(req.query.page, 10) || 0);
+      let page = Math.max(0, parseInt(req.query.page, 10) || 0);
       const warnings = [];
+      const found = [], t0 = Date.now();
+      const PER = Math.max(40, Math.floor(600 / (groups.length || 1)));
       let dropped = 0, more = false;
+      for (let round = 0; round < 1; round++, page++) {   // one batch per request; the page asks for the next one
+      more = false;
       const parts = await Promise.all(groups.map(async (g) => {
         const cl = g.map((x) => '"' + x.city.replace(/["\\]/g, '') + '"').join(',');
-        const r = await sb('census?select=' + SELECT + '&' + base + '&city=in.(' + encodeURIComponent(cl) + ')&order=city.asc,dot_number.asc&limit=' + PER + '&offset=' + page * PER, { ms: 22000 });
+        const r = await sb('census?select=' + SELECT + '&' + base + '&city=in.(' + encodeURIComponent(cl) + ')&order=mc_n.asc.nullslast,dot_number.asc&limit=' + PER + '&offset=' + page * PER, { ms: 22000 });
         return r.json();
       }));
       if (parts.some((x) => !Array.isArray(x))) return res.status(502).json({ error: 'Census search failed. Try again.' });
@@ -1142,16 +1146,21 @@ module.exports = async (req, res) => {
         });
         if (list.length) {
           const au = await loadAuthority(list.map((x) => String(x.c.dot_number)), warnings);
+          // never show unchecked carriers as Active: stop, the user can press Load more to retry
+          if (!au.ok && warnings.some((w) => /failed|not found in Motus Carrier dataset, so/i.test(w))) return res.status(502).json({ error: 'FMCSA authority check is busy right now. Press Load more to continue.' });
           if (au.ok) {
             list = list.filter((x) => {
               const sx = statusOf(au.map[stripZeros(x.c.dot_number)] || [], x.c.mc_n ? String(x.c.mc_n) : '', au.statusCol, au.typeCol);
               if (sx === 'Active') { x.auth = sx; return true; }
               dropped++; return false;
             });
-          } else warnings.push('Authority could not be checked live; showing saved data.');
+          } else { dropped += list.length; list = []; }
         }
-      const acc = list;
-      const next = more ? { page: page + 1, off: 0 } : null;
+      found.push.apply(found, list);
+      if (!more) { page++; break; }
+      }
+      const acc = found;
+      const next = more ? { page: page, off: 0 } : null;
       acc.sort((a, b) => a.d - b.d);
       const rows = acc.map((x) => Object.assign(rowOut(x.c), { miles: x.d >= 9999 ? null : Math.round(x.d), reasons: x.why, authority: x.auth || 'Unknown' }));
       const avail = {};
