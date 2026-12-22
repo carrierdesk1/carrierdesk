@@ -391,6 +391,28 @@ async function contactSearch(type, q) {
   }));
 }
 
+// Fleet growth tracker: remember today's fleet size for this carrier and return its history
+async function withFleet(payload) {
+  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_KEY;
+  if (!url || !key || !payload || !Array.isArray(payload.results)) return payload;
+  const H = { apikey: key, Authorization: 'Bearer ' + key };
+  const base = url.replace(/\/+$/, '') + '/rest/v1/fleet_history';
+  const today = new Date().toISOString().slice(0, 10);
+  await Promise.all(payload.results.slice(0, 10).map(async (c) => {
+    const dot = parseInt(c.dot, 10);
+    if (!dot) return;
+    try {
+      if (c.powerUnits != null) {
+        await fetch(base + '?on_conflict=dot_number,snap_date', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }, H),
+          body: JSON.stringify([{ dot_number: dot, snap_date: today, power_units: c.powerUnits || 0, drivers: c.drivers || 0 }]), signal: AbortSignal.timeout(2500) });
+      }
+      const r = await fetch(base + '?select=snap_date,power_units,drivers&dot_number=eq.' + dot + '&order=snap_date.asc&limit=400', { headers: H, signal: AbortSignal.timeout(2500) });
+      if (r.ok) c.fleetHistory = (await r.json()).map((x) => ({ d: x.snap_date, pu: x.power_units, dr: x.drivers }));
+    } catch (e) { /* history is optional */ }
+  }));
+  return payload;
+}
+
 module.exports = async (req, res) => {
   const key = process.env.FMCSA_WEBKEY;
   if (!key) return res.status(500).json({ error: 'FMCSA_WEBKEY is not set' });
@@ -472,7 +494,7 @@ module.exports = async (req, res) => {
         return shaped;
       }));
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({ results: out });
+      return res.status(200).json(await withFleet({ results: out }));
     } catch (e) {
       return res.status(e.status || 502).json({ error: e.message || 'Search failed' });
     }
@@ -486,7 +508,7 @@ module.exports = async (req, res) => {
     const hit = String(req.query.fresh || '') === '1' ? null : cacheGet(ck);
     if (hit) {
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json(hit);
+      return res.status(200).json(await withFleet(hit));
     }
 
     let data = null;
@@ -539,7 +561,7 @@ module.exports = async (req, res) => {
         const payload = { results: [shaped] };
         if (!cs.savedCargo) cacheSet(ck, payload); // backup data is partial: fetch fresh next time
         res.setHeader('Cache-Control', 'no-store');
-        return res.status(200).json(payload);
+        return res.status(200).json(await withFleet(payload));
       }
       // QCMobile was down AND Census has no row: do not say "not found", say the server is busy
       if (qcDown) throw qcDown;
@@ -580,7 +602,7 @@ module.exports = async (req, res) => {
     const payload = { results: out };
     if (out.length && out.every((x) => x.censusFound)) cacheSet(ck, payload);
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json(payload);
+    return res.status(200).json(await withFleet(payload));
   } catch (e) {
     return res.status(502).json({ error: e.message || 'FMCSA request failed' });
   }
