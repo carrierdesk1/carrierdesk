@@ -3770,14 +3770,14 @@ function mtCopy(text, btn) {
 }
 function mtBar() {
   var old = $('mtTxt'), kept = old && old.dataset.edited ? old.value : null;
-  var t = kept != null ? kept : mtLoadText('');
+  var t = kept != null ? kept : mtBarText(), cur = mtCur();
   $('mtBar').style.display = mtRows.length || mtNext ? '' : 'none';
-  $('mtBar').innerHTML = '<div class="mb-t"><b>Load message</b><span class="small">ready to send. Tap Copy, then paste it to the carrier on WhatsApp / SMS / email</span></div>' +
+  $('mtBar').innerHTML = '<div class="mb-t"><b>Load message' + (cur ? ' for ' + esc(cur.name) : '') + '</b><span class="small">Tap "Copy message" on any carrier to get that carrier\'s message here</span></div>' +
     '<textarea id="mtTxt" rows="7">' + esc(t) + '</textarea><div class="mb-b"><button type="button" class="go" id="mtCopy">Copy load message</button><button type="button" id="mtRefresh">Rebuild from form</button></div>';
   if (kept != null) $('mtTxt').dataset.edited = '1';
   $('mtTxt').oninput = function () { this.dataset.edited = '1'; };
   $('mtCopy').onclick = function () { mtCopy($('mtTxt').value, this); };
-  $('mtRefresh').onclick = function () { delete $('mtTxt').dataset.edited; $('mtTxt').value = mtLoadText(''); };
+  $('mtRefresh').onclick = function () { delete $('mtTxt').dataset.edited; $('mtTxt').value = mtBarText(); };
 }
 $('mtGo').onclick = function () { mtRun(true); };
 $('mtDh').onchange = function () { if (mtState && $('mtO').value.trim()) mtRun(true); };
@@ -3787,7 +3787,7 @@ function mtRun(fresh) {
   var seq = mtSeq;
   var o = $('mtO').value.trim();
   if (!o) { $('mtMsg').className = 'err'; $('mtMsg').textContent = 'Enter the pickup place (City, ST or ZIP).'; return; }
-  if (fresh) { mtRows = []; mtNext = null; $('mtRes').innerHTML = ''; $('mtAv').innerHTML = ''; $('mtMore').innerHTML = ''; }
+  if (fresh) { mtSel = null; if ($('mtTxt')) delete $('mtTxt').dataset.edited; mtRows = []; mtNext = null; $('mtRes').innerHTML = ''; $('mtAv').innerHTML = ''; $('mtMore').innerHTML = ''; }
   var av = getLeads().filter(function (x) { return lgMine(x) && x.avail && x.avail.where; });
   var wh = []; av.forEach(function (x) { var w = x.avail.where.replace(/\|/g, ' '); if (wh.indexOf(w) === -1) wh.push(w); });
   var eq = Array.prototype.map.call($('mtEq').querySelectorAll('input:checked'), function (i) { return i.value; }).join('|');
@@ -3841,8 +3841,11 @@ function mtStopBtn() {
   if ($('mtMoreB')) $('mtMoreB').onclick = function () { mtAuto = true; $('mtMore').innerHTML = '<span class="small">Loading…</span>'; mtRun(false); };
 }
 function mtRowName(dot) { var x = getLeads().filter(function (y) { return String(y.dot) === String(dot); })[0]; return x ? x.name : ''; }
-function mtCopyFor(i, btn) { var c = mtRows[i]; if (!c) return; var nm = String(c.officer || '').split(' ')[0]; mtCopy(mtLoadText(c.name, c.miles), btn); }
-['mtWt', 'mtRate', 'mtCom', 'mtMi', 'mtO', 'mtD', 'mtDh'].forEach(function (id) { $(id).addEventListener('input', function () { if ($('mtTxt') && !$('mtTxt').dataset.edited) $('mtTxt').value = mtLoadText(''); }); });
+var mtSel = null;
+function mtCur() { return mtRows.filter(function (c) { return c.dot === mtSel; })[0] || mtRows[0] || null; }
+function mtBarText() { var c = mtCur(); return c ? mtLoadText(c.name, c.miles) : mtLoadText(''); }
+function mtCopyFor(i, btn) { var c = mtRows[i]; if (!c) return; var nm = String(c.officer || '').split(' ')[0]; mtSel = c.dot; if ($('mtTxt')) delete $('mtTxt').dataset.edited; mtBar(); mtCopy($('mtTxt').value, btn); }
+['mtWt', 'mtRate', 'mtCom', 'mtMi', 'mtO', 'mtD', 'mtDh'].forEach(function (id) { $(id).addEventListener('input', function () { if ($('mtTxt') && !$('mtTxt').dataset.edited) $('mtTxt').value = mtBarText(); }); });
 function mtSave(i) {
   var c = mtRows[i]; if (!c) return;
   var cap = planTier().leads, l = getLeads();
