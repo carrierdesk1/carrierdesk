@@ -976,6 +976,57 @@ async function snapshotFleet(left, today) {
   return { snapshots: n, watching: dots.length };
 }
 
+// ---- Truck check: VINs from roadside inspections, decoded by NHTSA vPIC ----
+const INSP = 'https://data.transportation.gov/resource/fx4q-ay7w.json';
+const UNITS = 'https://data.transportation.gov/resource/wt8s-2hbx.json';
+const VPIC = 'https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVINValuesBatch/';
+// 'box' | 'van' | 'tractor' | '' (trailer or cannot tell)
+function vehicleKind(r) {
+  const body = String(r.BodyClass || ''), m = String(r.GVWR || '').match(/Class (\d)/), cls = m ? Number(m[1]) : 0;
+  if (/trailer/i.test(body) || /trailer/i.test(r.VehicleType || '') || /bus/i.test(body)) return '';
+  if (/tractor/i.test(body)) return 'tractor';
+  if (/step van/i.test(body)) return 'box';
+  if (/cargo van|minivan|^van\b|pickup|sport utility|sedan|wagon|hatchback/i.test(body)) return 'van';
+  if (cls >= 3) return 'box';
+  return '';   // small chassis-cab / cutaway or unknown: do not guess
+}
+async function truckCheck(dots) {
+  const out = {};
+  dots.forEach((d) => { out[d] = { v: 'unknown', info: '' }; });
+  const quoted = (l) => l.map((x) => "'" + x + "'").join(',');
+  const insp = await cached(INSP + '?' + qsOf({ $select: 'dot_number,inspection_id,insp_date', $where: 'dot_number in (' + quoted(dots) + ')', $order: 'insp_date DESC', $limit: 5000 }), 9000, 2, 'Inspection');
+  const owner = {}, count = {};
+  insp.forEach((r) => {
+    const d = stripZeros(r.dot_number);
+    count[d] = (count[d] || 0) + 1;
+    if (out[d] && count[d] <= 5) owner[r.inspection_id] = d;   // the 5 newest inspections are enough
+  });
+  const ids = Object.keys(owner);
+  if (!ids.length) return out;
+  const units = await cached(UNITS + '?' + qsOf({ $select: 'inspection_id,insp_unit_vehicle_id_number', $where: 'inspection_id in (' + quoted(ids) + ')', $limit: 2000 }), 9000, 2, 'Inspection unit');
+  const vinDots = {};
+  units.forEach((u) => {
+    const vin = String(u.insp_unit_vehicle_id_number || '').toUpperCase(), d = owner[u.inspection_id];
+    if (d && /^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) (vinDots[vin] = vinDots[vin] || {})[d] = 1;
+  });
+  const vins = Object.keys(vinDots), found = {};
+  for (let i = 0; i < vins.length; i += 50) {   // vPIC takes up to 50 VINs per request
+    const r = await fetch(VPIC, { method: 'POST', body: new URLSearchParams({ format: 'json', data: vins.slice(i, i + 50).join(';') }), signal: AbortSignal.timeout(9000) });
+    if (!r.ok) throw new Error('VIN decoder status ' + r.status);
+    ((await r.json()).Results || []).forEach((x) => {
+      const kind = vehicleKind(x), vin = String(x.VIN || '').toUpperCase();
+      if (!kind || !vinDots[vin]) return;
+      Object.keys(vinDots[vin]).forEach((d) => { (found[d] = found[d] || []).push({ kind: kind, info: [x.ModelYear, x.Make, x.Model].filter(Boolean).join(' ') }); });
+    });
+  }
+  Object.keys(found).forEach((d) => {
+    const list = found[d], box = list.find((x) => x.kind === 'box'), van = list.find((x) => x.kind === 'van');
+    if (box) out[d] = { v: 'box', info: box.info };
+    else if (van && !list.some((x) => x.kind === 'tractor')) out[d] = { v: 'van', info: van.info };
+  });
+  return out;
+}
+
 // Is this date range already in the database? (the last sync must be less than 48 hours old)
 const covered = (s, from, to) => !!(s && s.from && from >= s.from && (to <= s.to || Date.now() - Date.parse(s.at) < 48 * 3600000));
 
@@ -1094,6 +1145,12 @@ module.exports = async (req, res) => {
 
     const who = await requireUser(req, res);
     if (who === null) return;
+    if (req.query.mode === 'truck') {
+      const dots = String(req.query.dots || '').split(',').map(stripZeros).filter(Boolean).slice(0, 25);
+      if (!dots.length) return res.status(400).json({ error: 'missing dots' });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ trucks: await truckCheck(dots) });
+    }
     const isPro = who === true || !!who._pro;
 
 
