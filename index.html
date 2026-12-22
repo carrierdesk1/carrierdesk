@@ -3730,7 +3730,7 @@ function hDraw() {
 }
 
 /* ---- 6) Load match: Active carriers in the pickup state, nearest first ---- */
-var mtCg = {}, mtRows = [], mtNext = null, mtState = '', mtBusy = false;
+var mtCg = {}, mtRows = [], mtNext = null, mtState = '', mtBusy = false, mtSeq = 0, mtAuto = true;
 (function () {
   $('mtEq').innerHTML = '<span class="lbl">Equipment</span>' + EQUIP.map(function (c) { return '<label><input type="checkbox" value="' + esc(c) + '"> ' + esc(c) + '</label>'; }).join('');
   $('mtCgDl').innerHTML = Array.prototype.map.call($('bcargo').querySelectorAll('input'), function (i) { return '<option value="' + esc(i.value) + '">'; }).join('');
@@ -3766,10 +3766,12 @@ function mtCopy(text, btn) {
   else window.prompt('Copy this message:', text);
 }
 function mtBar() {
-  var t = mtLoadText('');
+  var old = $('mtTxt'), kept = old && old.dataset.edited ? old.value : null;
+  var t = kept != null ? kept : mtLoadText('');
   $('mtBar').style.display = mtRows.length || mtNext ? '' : 'none';
   $('mtBar').innerHTML = '<div class="mb-t"><b>Load message</b><span class="small">ready to send. Tap Copy, then paste it to the carrier on WhatsApp / SMS / email</span></div>' +
     '<textarea id="mtTxt" rows="7">' + esc(t) + '</textarea><div class="mb-b"><button type="button" class="go" id="mtCopy">Copy load message</button><button type="button" id="mtRefresh">Rebuild from form</button></div>';
+  if (kept != null) $('mtTxt').dataset.edited = '1';
   $('mtTxt').oninput = function () { this.dataset.edited = '1'; };
   $('mtCopy').onclick = function () { mtCopy($('mtTxt').value, this); };
   $('mtRefresh').onclick = function () { delete $('mtTxt').dataset.edited; $('mtTxt').value = mtLoadText(''); };
@@ -3777,7 +3779,9 @@ function mtBar() {
 $('mtGo').onclick = function () { mtRun(true); };
 $('mtDh').onchange = function () { if (mtState && $('mtO').value.trim()) mtRun(true); };
 function mtRun(fresh) {
+  if (fresh) { mtSeq++; mtBusy = false; mtAuto = true; }
   if (mtBusy) return;
+  var seq = mtSeq;
   var o = $('mtO').value.trim();
   if (!o) { $('mtMsg').className = 'err'; $('mtMsg').textContent = 'Enter the pickup place (City, ST or ZIP).'; return; }
   if (fresh) { mtRows = []; mtNext = null; $('mtRes').innerHTML = ''; $('mtAv').innerHTML = ''; $('mtMore').innerHTML = ''; }
@@ -3789,11 +3793,16 @@ function mtRun(fresh) {
     '&cargo=' + encodeURIComponent(Object.keys(mtCg).join('|')) + '&min=' + encodeURIComponent($('mtMin').value) + '&max=' + encodeURIComponent(mx) + '&av=' + encodeURIComponent(wh.join('|')) +
     '&dh=' + $('mtDh').value +
     (mtNext ? '&page=' + mtNext.page + '&off=' + mtNext.off : '');
-  mtBusy = true; $('mtGo').disabled = true; $('mtMsg').className = 'small'; $('mtMsg').textContent = fresh ? 'Finding active carriers near ' + o + '…' : 'Loading more carriers…';
+  mtBusy = true; $('mtMsg').className = 'small'; $('mtMsg').textContent = fresh ? 'Finding active carriers near ' + o + '…' : 'Loading more carriers…';
   apiFetch(url).then(function (r) { return r.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { d = { error: 'Server timed out. Try again.' }; } return { r: r, d: d }; }); })
-    .then(function (x) { if (!x.r.ok) throw new Error(x.d.error || 'Error ' + x.r.status); mtRender(x.d, av, fresh); })
-    .catch(function (e) { $('mtMsg').className = 'err'; $('mtMsg').textContent = e.message || 'Connection problem.'; })
-    .then(function () { mtBusy = false; $('mtGo').disabled = false; });
+    .then(function (x) {
+      if (seq !== mtSeq) return;
+      if (!x.r.ok) throw new Error(x.d.error || 'Error ' + x.r.status);
+      mtBusy = false; mtRender(x.d, av, fresh);
+      if (mtNext && mtAuto) setTimeout(function () { if (seq === mtSeq && mtAuto) mtRun(false); }, 300);
+    })
+    .catch(function (e) { if (seq !== mtSeq) return; mtAuto = false; mtStopBtn(); $('mtMsg').className = 'err'; $('mtMsg').textContent = e.message || 'Connection problem.'; })
+    .then(function () { if (seq === mtSeq) mtBusy = false; });
 }
 function mtRender(d, av, fresh) {
   var seen = {}; mtRows.forEach(function (c) { seen[c.dot] = 1; });
@@ -3819,9 +3828,14 @@ function mtRender(d, av, fresh) {
       (c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Load: ' + $('mtO').value + ' to ' + $('mtD').value) + '&body=' + encodeURIComponent(mtLoadText(nm ? nm.charAt(0) + nm.slice(1).toLowerCase() : '')) + '">Email</a>' : '') +
       '<button type="button" onclick="mtCopyFor(' + i + ', this)">Copy message</button><button type="button" onclick="mtSave(' + i + ')">Save lead</button><button type="button" onclick="mtScript(' + i + ')">AI call script</button></div></div></div>';
   }).join('') : '<div class="small">No active carriers found with these filters. Increase deadhead or remove some filters (equipment, cargo, trucks).</div>');
-  $('mtMore').innerHTML = mtNext ? '<button type="button" class="go" id="mtMoreB">Load more carriers</button>' : (mtRows.length ? '<span class="small">That is every active carrier found in ' + esc(mtState) + '.</span>' : '');
-  if ($('mtMoreB')) $('mtMoreB').onclick = function () { mtRun(false); };
+  $('mtMore').innerHTML = mtNext ? (mtAuto ? '<span class="small">Loading all carriers… ' + mtRows.length + ' found so far</span> <button type="button" class="btn-o" id="mtStopB">Stop</button>' : '<button type="button" class="go" id="mtMoreB">Load more carriers</button>') : (mtRows.length ? '<span class="small">That is every active carrier found in ' + esc(mtState) + '.</span>' : '');
+  mtStopBtn();
   mtBar();
+}
+function mtStopBtn() {
+  if (mtNext && !mtAuto) $('mtMore').innerHTML = '<button type="button" class="go" id="mtMoreB">Load more carriers</button>';
+  if ($('mtStopB')) $('mtStopB').onclick = function () { mtAuto = false; mtStopBtn(); };
+  if ($('mtMoreB')) $('mtMoreB').onclick = function () { mtAuto = true; $('mtMore').innerHTML = '<span class="small">Loading…</span>'; mtRun(false); };
 }
 function mtCopyFor(i, btn) { var c = mtRows[i]; if (!c) return; var nm = String(c.officer || '').split(' ')[0]; mtCopy(mtLoadText(nm ? nm.charAt(0) + nm.slice(1).toLowerCase() : ''), btn); }
 ['mtWt', 'mtRate', 'mtCom', 'mtMi', 'mtO', 'mtD', 'mtDate'].forEach(function (id) { $(id).addEventListener('input', function () { if ($('mtTxt') && !$('mtTxt').dataset.edited) $('mtTxt').value = mtLoadText(''); }); });
