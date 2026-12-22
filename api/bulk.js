@@ -1109,22 +1109,29 @@ module.exports = async (req, res) => {
       }
       const eqW = String(req.query.equip || '').split('|').filter((x) => EQUIP_OK.indexOf(x) !== -1);
       const cgW = String(req.query.cargo || '').split('|').filter((x) => CARGO[x]);
-      const CH = 25, SZ = 300;
       const stCities = Object.keys(GEO.cities).filter((k) => k.slice(-2) === st).map((k) => ({ city: k.slice(0, -3), d: miles(og.p, GEO.cities[k]) })).sort((a, b) => a.d - b.d);
       const dh = parseInt(req.query.dh, 10) || 0;   // maximum deadhead miles (0 = no limit)
       if (dh) stCities.splice(0, stCities.length, ...stCities.filter((x) => x.d <= dh));
       const base = censusFilter({ state: st, equip: eqW.join('|'), cargo: cgW.join('|'), match: req.query.match, min: req.query.min, max: req.query.max, hasphone: '1', hasemail: req.query.hasemail }, 'lane', '', '', '', '');
-      let page = Math.max(0, parseInt(req.query.page, 10) || 0), off = Math.max(0, parseInt(req.query.off, 10) || 0);
-      const t0 = Date.now(), warnings = [];
-      let acc = [], dropped = 0, next = null;
-      for (let it = 0; it < 4; it++) {
-        const cutAt = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n === 2 ? 6 : 6 + (n - 2) * CH);
-      const slice = stCities.slice(cutAt(page), cutAt(page + 1));
-        if (!slice.length) { next = null; break; }
-        const cl = slice.map((x) => '"' + x.city.replace(/["\\]/g, '') + '"').join(',');
-        const r = await sb('census?select=' + SELECT + '&' + base + '&city=in.(' + encodeURIComponent(cl) + ')&order=city.asc,dot_number.asc&limit=' + SZ + '&offset=' + off, { ms: 22000 });
-        const raw = await r.json();
-        if (!Array.isArray(raw)) return res.status(502).json({ error: 'Census search failed. Try again.' });
+      // A few carriers from EVERY distance band, so 10 / 50 / 90 mile carriers show together with the 0 mile ones
+      const PER = 15, EDGES = [0.5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 500, Infinity];
+      const groups = [];
+      EDGES.forEach((hi, i) => {
+        const lo = i ? EDGES[i - 1] : -1;
+        const band = stCities.filter((x) => x.d > lo && x.d <= hi);
+        for (let k = 0; k < band.length; k += 150) groups.push(band.slice(k, k + 150));
+      });
+      const page = Math.max(0, parseInt(req.query.page, 10) || 0);
+      const warnings = [];
+      let dropped = 0, more = false;
+      const parts = await Promise.all(groups.map(async (g) => {
+        const cl = g.map((x) => '"' + x.city.replace(/["\\]/g, '') + '"').join(',');
+        const r = await sb('census?select=' + SELECT + '&' + base + '&city=in.(' + encodeURIComponent(cl) + ')&order=city.asc,dot_number.asc&limit=' + PER + '&offset=' + page * PER, { ms: 22000 });
+        return r.json();
+      }));
+      if (parts.some((x) => !Array.isArray(x))) return res.status(502).json({ error: 'Census search failed. Try again.' });
+      parts.forEach((x) => { if (x.length >= PER) more = true; });
+      const raw = [].concat.apply([], parts);
         let list = raw.map((c) => {
           const cp = c.city && c.state ? GEO.cities[String(c.city).toUpperCase() + '|' + c.state] : null;
           const why = [];
@@ -1143,11 +1150,8 @@ module.exports = async (req, res) => {
             });
           } else warnings.push('Authority could not be checked live; showing saved data.');
         }
-        acc = acc.concat(list);
-        if (raw.length >= SZ) { off += SZ; } else { page++; off = 0; }
-        next = cutAt(page) < stCities.length ? { page: page, off: off } : null;
-        if (!next || acc.length >= 40 || Date.now() - t0 > 18000) break;
-      }
+      const acc = list;
+      const next = more ? { page: page + 1, off: 0 } : null;
       acc.sort((a, b) => a.d - b.d);
       const rows = acc.map((x) => Object.assign(rowOut(x.c), { miles: x.d >= 9999 ? null : Math.round(x.d), reasons: x.why, authority: x.auth || 'Unknown' }));
       const avail = {};
