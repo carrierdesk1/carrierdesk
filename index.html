@@ -1026,10 +1026,10 @@ html.dark .mt-bar{background:#0b1426;border-color:#243049}
 <div class="cdrow"><input id="mtO" placeholder="Pickup: City, ST or ZIP (e.g. Houston, TX)" style="flex:2;min-width:220px"><input id="mtD" placeholder="Delivery: City, ST (e.g. Plant City, FL)" style="flex:2;min-width:220px"><input id="mtDate" type="date" title="Pickup date" style="max-width:170px"></div>
 <div class="cdrow"><input id="mtWt" inputmode="numeric" placeholder="Weight (lbs)" style="max-width:150px"><input id="mtRate" inputmode="decimal" placeholder="Rate offer ($)" style="max-width:150px"><input id="mtCom" placeholder="Commodity (e.g. pallets, steel, produce)" style="flex:1;min-width:200px"><input id="mtMi" inputmode="numeric" placeholder="Loaded miles (optional)" style="max-width:170px"></div>
 <div class="cdrow"><div class="chips" id="mtEq"></div></div>
-<div class="cdrow"><input id="mtCgIn" list="mtCgDl" placeholder="Cargo (optional): type and pick" autocomplete="off" style="flex:1;min-width:220px"><datalist id="mtCgDl"></datalist><select id="mtDh" title="Maximum deadhead miles" style="max-width:190px"><option value="">Deadhead: any</option><option value="25">Deadhead: 25 mi</option><option value="50">Deadhead: 50 mi</option><option value="100">Deadhead: 100 mi</option><option value="150">Deadhead: 150 mi</option><option value="200">Deadhead: 200 mi</option><option value="250">Deadhead: 250 mi</option><option value="300">Deadhead: 300 mi</option><option value="500">Deadhead: 500 mi</option></select><input id="mtMin" type="number" min="0" placeholder="Min trucks" style="max-width:120px"><input id="mtMax" type="number" min="0" placeholder="Max trucks" style="max-width:120px"><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="mtSmall" style="width:16px;height:16px;padding:0"> Small fleets only (up to 20 trucks)</label><button type="button" class="go" id="mtGo">Find carriers</button></div>
+<div class="cdrow"><input id="mtCgIn" list="mtCgDl" placeholder="Cargo (optional): type and pick" autocomplete="off" style="flex:1;min-width:220px"><datalist id="mtCgDl"></datalist><select id="mtDh" title="Maximum deadhead miles" style="max-width:190px"><option value="">Deadhead: any</option><option value="25">Deadhead: 25 mi</option><option value="50">Deadhead: 50 mi</option><option value="100">Deadhead: 100 mi</option><option value="150">Deadhead: 150 mi</option><option value="200">Deadhead: 200 mi</option><option value="250">Deadhead: 250 mi</option><option value="300">Deadhead: 300 mi</option><option value="500">Deadhead: 500 mi</option></select><input id="mtMin" type="number" min="0" placeholder="Min trucks" style="max-width:120px"><input id="mtMax" type="number" min="0" placeholder="Max trucks" style="max-width:120px"><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="mtSmall" style="width:16px;height:16px;padding:0"> Small fleets only (up to 20 trucks)</label><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="mtVerOnly" style="width:16px;height:16px;padding:0"> Verified box trucks only</label><button type="button" class="go" id="mtGo">Find carriers</button></div>
 <div id="mtCg" class="cdrow" style="margin-top:0"></div>
 <div class="small" id="mtMsg" style="margin:6px 0"></div>
-<div id="mtAv"></div><div id="mtRes"></div><div id="mtMore" style="text-align:center;margin:10px 0"></div>
+<div class="small" id="mtTk" style="margin:4px 0"></div><div id="mtAv"></div><div id="mtRes"></div><div id="mtMore" style="text-align:center;margin:10px 0"></div>
 <div id="mtBar" class="mt-bar" style="display:none"></div></div></section>
 <section id="viewAvail" class="pad" style="display:none;margin-top:24px"><div class="cdbox">
 <h3>Truck availability</h3>
@@ -3773,7 +3773,8 @@ function mtBar() {
   var t = kept != null ? kept : mtBarText(), cur = mtCur();
   $('mtBar').style.display = mtRows.length || mtNext ? '' : 'none';
   $('mtBar').innerHTML = '<div class="mb-t"><b>Load message' + (cur ? ' for ' + esc(cur.name) : '') + '</b><span class="small">Tap "Copy message" on any carrier to get that carrier\'s message here</span></div>' +
-    '<textarea id="mtTxt" rows="7">' + esc(t) + '</textarea><div class="mb-b"><button type="button" class="go" id="mtCopy">Copy load message</button><button type="button" id="mtRefresh">Rebuild from form</button></div>';
+    '<textarea id="mtTxt" rows="7">' + esc(t) + '</textarea><div class="mb-b"><button type="button" class="go" id="mtCopy">Copy load message</button><button type="button" id="mtRefresh">Rebuild from form</button>' + (mtVans().length ? '<button type="button" id="mtVanReset">Show hidden vans again (' + mtVans().length + ')</button>' : '') + '</div>';
+  if ($('mtVanReset')) $('mtVanReset').onclick = function () { try { localStorage.removeItem('cd_vans'); } catch (e) {} mtRun(true); };
   if (kept != null) $('mtTxt').dataset.edited = '1';
   $('mtTxt').oninput = function () { this.dataset.edited = '1'; };
   $('mtCopy').onclick = function () { mtCopy($('mtTxt').value, this); };
@@ -3823,17 +3824,18 @@ function mtRender(d, av, fresh) {
       (ph ? '<a href="tel:' + ph + '">Call</a><a target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(mtLoadText(x.name, h.mi)) + '">Send load</a>' : '') + '<button type="button" onclick="mtCopy(mtLoadText(mtRowName(\'' + esc(x.dot) + '\'), ' + h.mi + '), this)">Copy message</button></div></div></div>';
   }).join('') : '';
   $('mtRes').innerHTML = '<div class="mt-h">Active carriers in ' + esc(mtState) + ' · nearest first (' + mtRows.length + (mtNext ? '+' : '') + ')</div>' + (mtRows.length ? mtRows.map(function (c, i) {
+    
     var ph = mtPhone(c.phone || c.cellPhone), wa = ph.length === 10 ? '1' + ph : ph, cl = c.miles == null ? ' l' : c.miles <= 50 ? '' : c.miles <= 150 ? ' m' : ' l';
     var nm = String(c.officer || '').split(' ')[0];
-    return '<div class="mt-card"><span class="mt-sc' + cl + '" title="Deadhead: distance from the pickup">' + (c.miles == null ? '?' : c.miles) + '<small style="font-size:10px;margin-left:2px">mi</small></span><div style="flex:1"><h4><a href="#" class="cdopen" data-dot="' + esc(c.dot) + '">' + esc(c.name) + '</a> <span class="small">' + esc(c.mc) + ' · DOT ' + esc(c.dot) + '</span>' + [c.phone, c.cellPhone].filter(function (p, k, all) { return p && all.indexOf(p) === k; }).map(function (p) { return ' <span style="white-space:nowrap;margin-left:8px;user-select:all">' + esc(p) + '</span> <button type="button" data-p="' + esc(p) + '" onclick="mtCopy(this.getAttribute(\'data-p\'), this)" style="font-size:12px;padding:2px 9px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#111827;cursor:pointer">Copy</button>'; }).join('') + '</h4>' +
-      '<div class="small">' + esc(loc(c)) + ' · ' + c.powerUnits + ' trucks · ' + esc(c.equipment) + ' · <b style="color:#15803d">Authority Active</b></div>' + ((c.reasons || []).length ? '<div class="why">' + c.reasons.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '</div>' : '') + '<div class="acts">' +
+    return '<div class="mt-card" data-dot="' + esc(c.dot) + '"' + (mtHidden(c) ? ' style="display:none"' : '') + '><span class="mt-sc' + cl + '" title="Deadhead: distance from the pickup">' + (c.miles == null ? '?' : c.miles) + '<small style="font-size:10px;margin-left:2px">mi</small></span><div style="flex:1"><h4><a href="#" class="cdopen" data-dot="' + esc(c.dot) + '">' + esc(c.name) + '</a> <span class="small">' + esc(c.mc) + ' · DOT ' + esc(c.dot) + '</span>' + [c.phone, c.cellPhone].filter(function (p, k, all) { return p && all.indexOf(p) === k; }).map(function (p) { return ' <span style="white-space:nowrap;margin-left:8px;user-select:all">' + esc(p) + '</span> <button type="button" data-p="' + esc(p) + '" onclick="mtCopy(this.getAttribute(\'data-p\'), this)" style="font-size:12px;padding:2px 9px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#111827;cursor:pointer">Copy</button>'; }).join('') + '</h4>' +
+      '<div class="small">' + esc(loc(c)) + ' · ' + c.powerUnits + ' trucks · ' + esc(c.equipment) + ' · <b style="color:#15803d">Authority Active</b></div><div class="mt-truck" style="font-size:12px;margin-top:3px">' + mtBadge(c) + '</div>' + ((c.reasons || []).length ? '<div class="why">' + c.reasons.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '</div>' : '') + '<div class="acts">' +
       (ph ? '<a href="tel:' + ph + '">Call</a><a target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(mtLoadText(c.name, c.miles)) + '">WhatsApp load</a>' : '') +
       (c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Load: ' + $('mtO').value + ' to ' + $('mtD').value) + '&body=' + encodeURIComponent(mtLoadText(c.name, c.miles)) + '">Email</a>' : '') +
-      '<button type="button" onclick="mtCopyFor(' + i + ', this)">Copy message</button><button type="button" onclick="mtSave(' + i + ')">Save lead</button><button type="button" onclick="mtScript(' + i + ')">AI call script</button></div></div></div>';
+      '<button type="button" onclick="mtCopyFor(' + i + ', this)">Copy message</button><button type="button" onclick="mtSave(' + i + ')">Save lead</button><button type="button" onclick="mtVan(' + i + ', this)">Cargo van, not box truck</button><button type="button" onclick="mtScript(' + i + ')">AI call script</button></div></div></div>';
   }).join('') : '<div class="small">No active carriers found with these filters. Increase deadhead or remove some filters (equipment, cargo, trucks).</div>');
   $('mtMore').innerHTML = mtNext ? (mtAuto ? '<span class="small">Loading all carriers… ' + mtRows.length + ' found so far</span> <button type="button" class="btn-o" id="mtStopB">Stop</button>' : '<button type="button" class="go" id="mtMoreB">Load more carriers</button>') : (mtRows.length ? '<span class="small">That is every active carrier found in ' + esc(mtState) + '.</span>' : '');
   mtStopBtn();
-  mtBar();
+  mtApply(); mtCheckTrucks();
 }
 function mtStopBtn() {
   if (mtNext && !mtAuto) $('mtMore').innerHTML = '<button type="button" class="go" id="mtMoreB">Load more carriers</button>';
@@ -3842,7 +3844,52 @@ function mtStopBtn() {
 }
 function mtRowName(dot) { var x = getLeads().filter(function (y) { return String(y.dot) === String(dot); })[0]; return x ? x.name : ''; }
 var mtSel = null;
-function mtCur() { return mtRows.filter(function (c) { return c.dot === mtSel; })[0] || mtRows[0] || null; }
+// carriers the user marked as "only a cargo/sprinter van": hidden from Box Truck searches (saved in this browser)
+function mtVans() { try { return JSON.parse(localStorage.getItem('cd_vans') || '[]'); } catch (e) { return []; } }
+function mtBoxOn() { return !!$('mtEq').querySelector('input[value="Box Truck"]:checked'); }
+var mtTruck = {}, mtChecking = false;   // VIN check results: dot -> { v: 'box' | 'van' | 'unknown', info }
+function mtHidden(c) {
+  if (!mtBoxOn()) return false;
+  var t = mtTruck[c.dot];
+  if (mtVans().indexOf(String(c.dot)) !== -1 || (t && t.v === 'van')) return true;
+  return $('mtVerOnly').checked && !(t && t.v === 'box');
+}
+function mtBadge(c) {
+  if (!mtBoxOn()) return '';
+  var t = mtTruck[c.dot];
+  if (!t) return '<span class="small">Checking truck…</span>';
+  return t.v === 'box' ? '<b style="color:#15803d"><span style="display:inline-block;width:16px;height:16px;line-height:16px;border-radius:50%;background:#15803d;color:#fff;text-align:center;font-size:11px;margin-right:5px">\u2713</span>Box truck verified by VIN: ' + esc(t.info) + '</b>' : '<b style="color:#dc2626">Box truck</b>';
+}
+function mtApply() {
+  var by = {}; mtRows.forEach(function (c) { by[c.dot] = c; });
+  Array.prototype.forEach.call($('mtRes').querySelectorAll('.mt-card'), function (el) {
+    var c = by[el.getAttribute('data-dot')]; if (!c) return;
+    el.style.display = mtHidden(c) ? 'none' : '';
+    el.querySelector('.mt-truck').innerHTML = mtBadge(c);
+  });
+  var done = mtRows.filter(function (c) { return mtTruck[c.dot]; }), n = function (v) { return done.filter(function (c) { return mtTruck[c.dot].v === v; }).length; };
+  $('mtTk').textContent = mtBoxOn() && mtRows.length ? 'Truck check: ' + done.length + ' of ' + mtRows.length + ' · ' + n('box') + ' verified box truck · ' + n('van') + ' van/pickup hidden · ' + n('unknown') + ' not verified' : '';
+  mtBar();
+}
+function mtCheckTrucks() {
+  if (mtChecking || !mtBoxOn()) return;
+  var dots = mtRows.filter(function (c) { return !mtTruck[c.dot]; }).slice(0, 25).map(function (c) { return c.dot; });
+  if (!dots.length) return;
+  mtChecking = true;
+  apiFetch('/api/bulk?mode=truck&dots=' + dots.join(',')).then(function (r) { return r.text().then(function (t) { var d = JSON.parse(t); if (!r.ok || !d.trucks) throw new Error(d.error || 'Error ' + r.status); return d.trucks; }); })
+    .then(function (res) { dots.forEach(function (d) { mtTruck[d] = res[d] || { v: 'unknown', info: '' }; }); mtChecking = false; mtApply(); mtCheckTrucks(); })
+    .catch(function (e) { mtChecking = false; $('mtTk').textContent = 'Truck check stopped (' + (e.message || e) + '). Press Find carriers to try again.'; });
+}
+$('mtVerOnly').onchange = mtApply;
+function mtShown() { return mtRows.filter(function (c) { return !mtHidden(c); }); }
+function mtVan(i, btn) {
+  var c = mtRows[i]; if (!c || !confirm(c.name + ' has only a cargo / sprinter van? It will be hidden from Box Truck searches.')) return;
+  var l = mtVans(); l.push(String(c.dot));
+  try { localStorage.setItem('cd_vans', JSON.stringify(l)); } catch (e) { alert('Could not save in this browser.'); return; }
+  if (!mtBoxOn()) { btn.textContent = 'Marked as van'; return; }
+  mtSel = null; if ($('mtTxt')) delete $('mtTxt').dataset.edited; mtApply();
+}
+function mtCur() { var l = mtShown(); return l.filter(function (c) { return c.dot === mtSel; })[0] || l[0] || null; }
 function mtBarText() { var c = mtCur(); return c ? mtLoadText(c.name, c.miles) : mtLoadText(''); }
 function mtCopyFor(i, btn) { var c = mtRows[i]; if (!c) return; var nm = String(c.officer || '').split(' ')[0]; mtSel = c.dot; if ($('mtTxt')) delete $('mtTxt').dataset.edited; mtBar(); mtCopy($('mtTxt').value, btn); }
 ['mtWt', 'mtRate', 'mtCom', 'mtMi', 'mtO', 'mtD', 'mtDh'].forEach(function (id) { $(id).addEventListener('input', function () { if ($('mtTxt') && !$('mtTxt').dataset.edited) $('mtTxt').value = mtBarText(); }); });
