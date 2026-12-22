@@ -716,6 +716,51 @@ html.dark .cx .cx-t,html.dark .cx .cx-risk{background:#0f1a30}
 html.dark .cx .cx-s,html.dark .cx .cpb,html.dark .cx .cx-info,html.dark .cx .cc-act button,html.dark .cx .cc-act a{background:#0b1426;color:#f3f4f6;border-color:#243049}
 html.dark .cx .cx-l,html.dark .cx .cx-tl,html.dark .cx .cx-t .small,html.dark .cx .cx-s span:not(.cx-sic){color:#d1d5db}
 html.dark .cx .cx-bar{background:#12203a}
+
+/* ===== new tools: contract-ready, fleet growth, timeline, AI script, lane match ===== */
+.cx .cx-rdy{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:14px;padding:10px 14px;margin:0 0 12px}
+.cx .cx-rdy.no{border-color:#fecaca;background:#fef2f2}
+.cx .cx-rdy .rt{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;color:#15803d;margin-bottom:6px;flex-wrap:wrap}
+.cx .cx-rdy.no .rt{color:#b91c1c}
+.cx .cx-rdy .ck{display:flex;flex-wrap:wrap;gap:6px}
+.cx .cx-rdy .ck span{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:#fff;border:1px solid #bbf7d0;color:#15803d}
+.cx .cx-rdy .ck span.x{border-color:#fecaca;color:#b91c1c}
+.cx .cx-rdy .ck span.w{border-color:#fde68a;color:#a16207;background:#fffbeb}
+.cx .cx-gr{border:1px solid #e5e7eb;border-radius:14px;padding:10px 14px;margin:0 0 12px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.cx .cx-gr b{font-size:14px;color:#111827}.cx .cx-gr .sm{font-size:12.5px;color:#374151}
+.cx .cx-gr .up{color:#15803d;font-weight:800}.cx .cx-gr .dn{color:#b91c1c;font-weight:800}
+.cx .cx-tlw{margin:0 0 12px}
+.cx .cx-tlb{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px 14px;font-weight:700;font-size:13.5px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.cx .cx-tlbox{display:none;margin-top:10px;border:1px solid #e5e7eb;border-radius:14px;padding:12px 16px}
+.cx .cx-tlbox.on{display:block}
+.tlv{position:relative;margin:8px 0 0 8px;padding-left:20px;border-left:2px solid #e5e7eb}
+.tlv .ev{position:relative;margin:0 0 12px}
+.tlv .ev:before{content:"";position:absolute;left:-27px;top:3px;width:12px;height:12px;border-radius:50%;background:#9ca3af;border:2px solid #fff;box-shadow:0 0 0 1px #d1d5db}
+.tlv .ev.g:before{background:#16a34a}.tlv .ev.r:before{background:#dc2626}.tlv .ev.b:before{background:#2563eb}.tlv .ev.y:before{background:#f59e0b}
+.tlv .ev b{font-size:13.5px;color:#111827}.tlv .ev .d{font-size:12px;color:#6b7280;margin-left:8px}.tlv .ev .s{font-size:12px;color:#4b5563}
+.tls{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.tls span{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:#f3f4f6}
+.cxm{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px}
+.cxm>div{background:#fff;color:#111827;border-radius:16px;max-width:680px;width:100%;max-height:88vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.cxm h3{margin:0 0 4px}.cxm pre{white-space:pre-wrap;font:14px/1.5 inherit;background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;margin:10px 0}
+.cxm .row{display:flex;gap:8px;flex-wrap:wrap}
+.qh{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center}
+.qh .lb{font-size:12px;color:#6b7280;font-weight:700}
+.qh button{border:1px solid #e5e7eb;background:#fff;border-radius:99px;padding:4px 12px;font-size:12.5px;cursor:pointer}
+.qh button.clr{border:0;background:none;color:#b91c1c}
+.mt-tabs{display:flex;gap:8px;margin:0 0 10px}
+.mt-tabs button{border:1px solid #e5e7eb;background:#fff;border-radius:99px;padding:6px 16px;font-weight:700;cursor:pointer}
+.mt-tabs button.on{background:#111827;color:#fff;border-color:#111827}
+#viewMatch.lane .mt-load{display:none}
+.mt-sc{display:inline-flex;align-items:center;justify-content:center;min-width:46px;height:46px;border-radius:12px;font-weight:800;font-size:18px;color:#fff;background:#16a34a}
+.mt-sc.m{background:#f59e0b}.mt-sc.l{background:#6b7280}
+.mt-card{display:flex;gap:14px;align-items:flex-start;border:1px solid #e5e7eb;border-radius:14px;padding:12px 14px;margin:0 0 10px;background:#fff}
+.mt-card h4{margin:0;font-size:15px}.mt-card .why{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.mt-card .why span{font-size:12px;padding:2px 9px;border-radius:99px;background:#ecfdf3;color:#15803d;border:1px solid #bbf7d0}
+.mt-card .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.mt-card .acts a,.mt-card .acts button{font-size:12.5px;padding:5px 11px;border-radius:9px;border:1px solid #e5e7eb;background:#fff;cursor:pointer;text-decoration:none;color:#111827;font-weight:600}
+.mt-h{font-weight:800;margin:14px 0 8px;font-size:15px}
+html.dark .cx .cx-gr,html.dark .cx .cx-tlbox,html.dark .cx .cx-tlb,html.dark .mt-card,html.dark .qh button{background:#0b1426;border-color:#243049;color:#e5e7eb}
+html.dark .cx .cx-gr b,html.dark .mt-card h4{color:#f3f4f6}
 </style>
 </head>
 <body>
@@ -775,6 +820,7 @@ html.dark .cx .cx-bar{background:#12203a}
       <a href="#" data-view="tl" id="navTL" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.2a5 5 0 0 1 4.5 5.3"/></svg>Team Leads</a>
       <a href="#" data-view="track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Carrier Tracker</a>
       <a href="#" data-view="avail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M13 14h3M8 17h3"/></svg>Availability</a>
+      <a href="#" data-view="match"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>Lane &amp; Load Match</a>
       <a href="#" data-view="docs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Documents</a>
       <a href="#" data-view="pipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/></svg>Pipeline</a>
       <a href="#" data-view="ai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg>AI Assistant</a>
@@ -828,6 +874,8 @@ html.dark .cx .cx-bar{background:#12203a}
             <input id="bmax" type="number" min="0" placeholder="Max trucks" style="max-width:130px;flex:0 1 130px">
             <input id="bstate" placeholder="State(s), e.g. TX, GA" style="max-width:190px;flex:0 1 190px" autocomplete="off">
             <input id="bcity" placeholder="City (optional)" style="max-width:170px;flex:0 1 170px" autocomplete="off">
+            <input id="bcenter" placeholder="Radius centre: City, ST or ZIP" style="max-width:230px;flex:0 1 230px" autocomplete="off" title="Find carriers within a number of miles of this place">
+            <select id="brad" style="max-width:130px;flex:0 1 130px" title="Radius in miles"><option value="">Radius: off</option><option value="25">25 miles</option><option value="50">50 miles</option><option value="100">100 miles</option><option value="150">150 miles</option><option value="250">250 miles</option></select>
             <div class="chips" id="bequip"></div>
             <select id="bauth"><option value="">Authority: Any</option><option value="active">Authority: Active</option><option value="inactive">Authority: Inactive</option></select>
             <select id="bmatch"><option value="any">Any selected cargo</option><option value="all">All selected cargo</option></select>
@@ -966,6 +1014,17 @@ html.dark .cx .cx-bar{background:#12203a}
 <textarea id="iIn" placeholder="Describe the problem…"></textarea>
 <div class="cdrow"><button type="button" class="go" id="iGo">Send report</button><button type="button" class="btn-o" id="iWa">Send on WhatsApp</button><span id="iMsg" class="small"></span></div>
 </div></section>
+<section id="viewMatch" class="pad" style="display:none;margin-top:24px"><div class="cdbox">
+<h3>Lane &amp; Load Match</h3>
+<p class="small" style="margin:0 0 10px">Enter where the freight picks up and where it goes. CarrierDesk ranks <b>your available trucks</b> and the <b>carriers near the pickup</b> that fit the cargo and equipment. Only carriers with an Active authority are shown.</p>
+<div class="mt-tabs"><button type="button" class="on" data-m="lane">Lane / cargo match</button><button type="button" data-m="load">Load match</button></div>
+<div class="cdrow"><input id="mtO" placeholder="Pickup: City, ST or ZIP (e.g. Dallas, TX)" style="flex:2;min-width:220px"><input id="mtD" placeholder="Delivery: City, ST (e.g. Atlanta, GA)" style="flex:2;min-width:220px"><select id="mtR"><option value="50">Within 50 mi</option><option value="100" selected>Within 100 mi</option><option value="150">Within 150 mi</option><option value="250">Within 250 mi</option></select></div>
+<div class="cdrow mt-load"><input id="mtDate" type="date"><input id="mtWt" placeholder="Weight (lbs)" style="max-width:140px"><input id="mtCom" placeholder="Commodity (e.g. pallets, steel)" style="flex:1;min-width:170px"><input id="mtRate" placeholder="Rate offer ($)" style="max-width:140px"></div>
+<div class="cdrow"><div class="chips" id="mtEq"></div></div>
+<div class="cdrow"><input id="mtCgIn" list="mtCgDl" placeholder="Cargo: type and pick (e.g. General Freight)" autocomplete="off" style="flex:1;min-width:230px"><datalist id="mtCgDl"></datalist><input id="mtMin" type="number" min="0" placeholder="Min trucks" style="max-width:120px"><input id="mtMax" type="number" min="0" placeholder="Max trucks" style="max-width:120px"><button type="button" class="go" id="mtGo">Find carriers</button></div>
+<div id="mtCg" class="cdrow" style="margin-top:0"></div>
+<div class="small" id="mtMsg" style="margin:6px 0"></div>
+<div id="mtAv"></div><div id="mtRes"></div></div></section>
 <section id="viewAvail" class="pad" style="display:none;margin-top:24px"><div class="cdbox">
 <h3>Truck availability</h3>
 <p class="small" style="margin:0 0 10px">See which of your carriers have an empty truck, and where. Pick a lead, enter where and when the truck is free.</p>
@@ -1399,7 +1458,7 @@ var IC = {
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
-  chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>', down: '<path d="m6 9 6 6 6-6"/>'
+  chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>', spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/>', route: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>', down: '<path d="m6 9 6 6 6-6"/>'
 };
 function ic(n) { return '<svg class="cx-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || '') + '</svg>'; }
 function cxCk(good) { return '<span class="cx-ck ' + (good ? 'ok' : 'bad') + '">' + ic(good ? 'check' : 'x') + '</span>'; }
@@ -1429,13 +1488,13 @@ function card(c, idx) {
     (c.authUnverified ? '<div class="cc-st cc-warn">⏳ Authority not verified yet (new carrier)</div>' : '<div class="cc-st ' + (act ? 'cc-ok' : 'cc-bad') + '">' + ic(act ? 'check' : 'x') + ' Common Authority: ' + esc(c.common) + '</div>') +
     '</div></div>' +
     '<div class="cc-chips">' + (c.authUnverified ? '<span class="cc-chip cc-warn">Authority not verified</span>' : '<span class="cc-chip ' + (a ? 'cc-ok' : 'cc-bad') + ' cx-auth">' + ic(a ? 'shieldS' : 'x') + (a ? 'Authorized to operate' : 'Not authorized') + '</span>') +
-    (c.oos ? '<span class="cc-chip cc-bad">Out of service</span>' : '') + '</div></div>' +
+    ccReadyChip(c) + (c.oos ? '<span class="cc-chip cc-bad">Out of service</span>' : '') + '</div></div>' +
     '<div class="cc-b">' + ccFlags(c) +
     '<div class="cx-tiles">' +
     tile('shieldS', 'Insurance', esc(n.t) + cxCk(!n.bad), esc(n.s)) +
     tile('truckS', 'Fleet Size', c.powerUnits + ' Power Units' + cxCk(c.powerUnits > 0), c.drivers + ' Drivers') +
     tile('factoryS', 'Authority', (c.authUnverified ? 'Not verified' : act ? 'Active' : 'Inactive') + (c.authUnverified ? '' : cxCk(act)), 'Contract: ' + esc(c.contract) + ' · Broker: ' + esc(c.broker)) + '</div>' +
-    '<div class="cx-sech">' + ic('usersS') + 'Identifiers &amp; Classification</div><div class="cx-box"><div class="cx-grid3 cx-cols">' +
+    ccReady(c) + ccGrowth(c) + ccTL(c) + '<div class="cx-sech">' + ic('usersS') + 'Identifiers &amp; Classification</div><div class="cx-box"><div class="cx-grid3 cx-cols">' +
     '<div>' + ccI('USDOT', c.dot) + ccI('Operation Class', c.operationClass) + ccI('MCS-150 Date', ccD(c.mcs150Date)) + ccI('Safety Rating', c.safetyRating || 'Not rated', 0, '', 'FMCSA compliance-review rating. "Not rated" means the carrier has not had one.') + ((c.cargo || []).length ? '' : ccI('Cargo', '')) + '</div>' +
     '<div>' + ccI('MC Docket', (c.mc || []).join(', ')) + ccI('Carrier Operation', c.operation) + ccI('Active Since', ccD(c.authSince || c.censusAddDate)) + ccI('Crashes', String(c.crashTotal || 0), 0, '', 'Crashes on record in the FMCSA crash file.') + '</div>' +
     '<div>' + ccI('Status', esc(stat) + (stat === 'Active' ? cxCk(true) : ''), 1, '') + ccI('Business Org', c.businessOrg) + ccI('Reported Mileage', (c.mileage || '0') + ' mi', 0, '', 'Mileage the carrier reported on its MCS-150 filing.') + '</div>' +
@@ -1449,7 +1508,7 @@ function card(c, idx) {
     (wa ? '<a class="alt btn-wa" target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(ccMsg(c) + '\n\nM&H Dispatch Solutions') + '">' + ic('chat') + 'WhatsApp</a>' : '') +
     '<a class="alt" target="_blank" rel="noopener" href="https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=' + encodeURIComponent(c.dot) + '">SAFER ' + ic('ext') + '</a>' +
     '<button type="button" class="alt btn-mail" onclick="ccEmail(' + idx + ')">' + ic('mail') + 'Send email</button>' +
-    '<button type="button" class="alt" onclick="ccProf(' + idx + ')">' + ic('userS') + 'Carrier profile</button>' + '</div></div>';
+    '<button type="button" class="alt" onclick="ccProf(' + idx + ')">' + ic('userS') + 'Carrier profile</button>' + '<button type="button" class="alt cx-ai" onclick="ccScript(' + idx + ')">' + ic('spark') + 'AI call script</button>' + '</div></div>';
 }
 function ccNoContact(c, idx) {
   var q = [c.name, c.address].filter(Boolean).join(' ');
@@ -1831,6 +1890,7 @@ $('bf').addEventListener('submit', function (e) {
     '&equip=' + encodeURIComponent(checked('bequip')) + '&auth=&noauth=1' + '&match=' + $('bmatch').value + '&cargo=' + encodeURIComponent(checked('bcargo')) +
     '&state=' + encodeURIComponent($('bstate').value) + '&city=' + encodeURIComponent($('bcity').value) +
     '&hasemail=' + ($('bhasemail').checked ? '1' : '0') + '&hasphone=' + ($('bhasphone').checked ? '1' : '0') +
+    ($('bcenter').value.trim() && $('brad').value ? '&center=' + encodeURIComponent($('bcenter').value.trim()) + '&radius=' + $('brad').value : '') +
     (m === 'date' && $('bauth').value ? '&onlymc=1' : '');
   bRun++; bulk = []; bSeen = {}; bQueue = []; bActive = 0; bDone = 0; bTotal = null; bPlain = false;
   bNote = bNoteNext; bNoteNext = ''; bDrop = { units: 0, equip: 0, cargo: 0, auth: 0 }; bAuthQ = []; bAuthActive = 0; bInsQ = []; bInsActive = 0; bSel = {}; bScanned = 0; bWarn = []; bErr = ''; bStop = false; bPage = 1;
@@ -2278,7 +2338,7 @@ function ssPut(a) { try { localStorage.setItem(ssKey(), JSON.stringify(a)); } ca
 function ssCur() {
   var m = $('bmode').value, span = 2;
   if (m === 'date' && $('dfrom').value && $('dto').value) span = Math.max(1, Math.round((Date.parse($('dto').value) - Date.parse($('dfrom').value)) / 86400000));
-  return { m: m, from: $('bfrom').value, to: $('bto').value, span: span, min: $('bmin').value, max: $('bmax').value, state: $('bstate').value, city: $('bcity').value, auth: $('bauth').value, match: $('bmatch').value, ins: $('bins').value, em: $('bhasemail').checked, ph: $('bhasphone').checked, hide: $('bhide').checked, equip: checked('bequip'), cargo: checked('bcargo') };
+  return { m: m, from: $('bfrom').value, to: $('bto').value, span: span, min: $('bmin').value, max: $('bmax').value, state: $('bstate').value, city: $('bcity').value, auth: $('bauth').value, match: $('bmatch').value, ins: $('bins').value, em: $('bhasemail').checked, ph: $('bhasphone').checked, hide: $('bhide').checked, equip: checked('bequip'), cargo: checked('bcargo'), center: $('bcenter').value, rad: $('brad').value };
 }
 function ssTick(id, v) { var a = v ? v.split('|') : []; Array.prototype.forEach.call($(id).querySelectorAll('input'), function (i) { i.checked = a.indexOf(i.value) !== -1; }); }
 function ssApply(f) {
@@ -2286,7 +2346,7 @@ function ssApply(f) {
   if (f.m === 'mc') { $('bfrom').value = f.from; $('bto').value = f.to; }
   else { var t = new Date(); $('dto').value = isoLocal(t); $('dfrom').value = isoLocal(new Date(t.getTime() - f.span * 86400000)); }
   $('bmin').value = f.min; $('bmax').value = f.max; $('bstate').value = f.state; $('bcity').value = f.city; $('bauth').value = f.auth; $('bmatch').value = f.match; $('bins').value = f.ins;
-  $('bhasemail').checked = f.em; $('bhasphone').checked = f.ph; $('bhide').checked = f.hide; ssTick('bequip', f.equip); ssTick('bcargo', f.cargo);
+  $('bhasemail').checked = f.em; $('bhasphone').checked = f.ph; $('bhide').checked = f.hide; $('bcenter').value = f.center || ''; $('brad').value = f.rad || ''; ssTick('bequip', f.equip); ssTick('bcargo', f.cargo);
   if (typeof cargoLabel === 'function') cargoLabel();
 }
 function ssFill(sel) {
@@ -3499,6 +3559,238 @@ document.addEventListener('click', function (e) {
   $('type').value = 'dot'; $('q').value = a.getAttribute('data-dot') || '';
   $('f').dispatchEvent(new Event('submit', { cancelable: true }));
 });
+
+/* ===================== NEW TOOLS ===================== */
+/* ---- 1) Contract-ready flag ---- */
+function ccReadyData(c) {
+  var ins = c.insurance || {}, req = ins.bipdRequired > 0 ? ins.bipdRequired : 750, on = ins.bipdOnFile || 0;
+  var since = ccDate(c.authSince || c.censusAddDate), months = since ? (Date.now() - since.getTime()) / 2629800000 : null;
+  var must = [
+    { ok: !!c.authorized && c.common === 'Active', t: 'Authority active' },
+    { ok: on > 0 && on >= req, t: on > 0 ? 'Insurance $' + on + 'K (needs $' + req + 'K)' : 'No BI&PD insurance on file' },
+    { ok: !c.oos, t: 'Not out of service' },
+    { ok: !/unsat/i.test(c.safetyRating || ''), t: 'Safety rating OK' },
+    { ok: (c.powerUnits || 0) > 0, t: 'Has power units' },
+    { ok: !!(c.phone || c.cellPhone || c.email), t: 'Reachable (phone / email)' }
+  ];
+  var warn = [];
+  if (months != null && months < 6) warn.push('Authority only ' + Math.max(0, Math.round(months)) + ' mo old');
+  if ((c.crashTotal || 0) >= 5) warn.push(c.crashTotal + ' crashes');
+  if (c.authUnverified) warn.push('Authority not verified yet');
+  return { must: must, warn: warn, ready: must.every(function (m) { return m.ok; }), bad: must.filter(function (m) { return !m.ok; }).length };
+}
+function ccReadyChip(c) {
+  var r = ccReadyData(c);
+  return r.ready ? '<span class="cc-chip cc-ok cx-auth">' + ic('check') + 'Contract-ready</span>' : '<span class="cc-chip cc-bad cx-auth">' + ic('x') + 'Not contract-ready</span>';
+}
+function ccReady(c) {
+  var r = ccReadyData(c);
+  return '<div class="cx-rdy ' + (r.ready ? 'ok' : 'no') + '"><div class="rt">' + ic(r.ready ? 'shieldS' : 'x') + (r.ready ? 'Contract-ready: all checks passed' : 'Not contract-ready: ' + r.bad + ' issue' + (r.bad > 1 ? 's' : '') + ' to fix') + '</div><div class="ck">' +
+    r.must.map(function (m) { return '<span class="' + (m.ok ? '' : 'x') + '">' + (m.ok ? '✔ ' : '✖ ') + esc(m.t) + '</span>'; }).join('') +
+    r.warn.map(function (w) { return '<span class="w">⚠ ' + esc(w) + '</span>'; }).join('') + '</div></div>';
+}
+
+/* ---- 2) Fleet growth tracker ---- */
+function ccGrowth(c) {
+  var h = c.fleetHistory || [];
+  if (!h.length) return '';
+  if (h.length < 2) return '<div class="cx-gr"><b>Fleet growth</b><span class="sm">Tracking started ' + esc(h[0].d) + ' at ' + h[0].pu + ' power units. The change will show here after the next FMCSA update.</span></div>';
+  var f = h[0], l = h[h.length - 1], dp = l.pu - f.pu, dd = (l.dr || 0) - (f.dr || 0);
+  var days = Math.max(1, Math.round((Date.parse(l.d) - Date.parse(f.d)) / 86400000));
+  var pct = f.pu ? Math.round(dp * 100 / f.pu) : 0, mx = Math.max.apply(null, h.map(function (x) { return x.pu; })), mn = Math.min.apply(null, h.map(function (x) { return x.pu; }));
+  var t0 = Date.parse(f.d), tw = Math.max(1, Date.parse(l.d) - t0);
+  var pts = h.map(function (x) { return (4 + 192 * (Date.parse(x.d) - t0) / tw).toFixed(1) + ',' + (40 - 34 * (mx === mn ? .5 : (x.pu - mn) / (mx - mn))).toFixed(1); }).join(' ');
+  var col = dp >= 0 ? '#16a34a' : '#dc2626';
+  return '<div class="cx-gr"><svg width="200" height="46" viewBox="0 0 200 46"><polyline points="' + pts + '" fill="none" stroke="' + col + '" stroke-width="2.4" stroke-linejoin="round"/></svg><div><b>Fleet growth</b><div class="sm"><span class="' + (dp >= 0 ? 'up' : 'dn') + '">' + (dp >= 0 ? '+' : '') + dp + ' power units' + (f.pu ? ' (' + (pct >= 0 ? '+' : '') + pct + '%)' : '') + '</span> in ' + days + ' days · ' + f.pu + ' → ' + l.pu + (dd ? ' · drivers ' + (dd > 0 ? '+' : '') + dd : '') + '</div></div></div>';
+}
+
+/* ---- 3) Authority history timeline ---- */
+function ccTL(c) { return '<div class="cx-tlw"><button type="button" class="cx-tlb" onclick="ccTLoad(this)">🕒 Authority history timeline</button><div class="cx-tlbox"></div></div>'; }
+function tlDate(v) { v = String(v || ''); var m = v.match(/^(\d{4})-?(\d{2})-?(\d{2})/); return m ? m[1] + '-' + m[2] + '-' + m[3] : ''; }
+function tlHtml(rows) {
+  if (!Array.isArray(rows) || !rows.length) return '<p class="small">No authority history was found for this carrier.</p>';
+  var k0 = Object.keys(rows[0]);
+  var dk = k0.filter(function (k) { return /status.*date|date.*status|change.*date|effective/i.test(k); })[0] || k0.filter(function (k) { return /date/i.test(k); })[0];
+  var tk = k0.filter(function (k) { return /type/i.test(k); })[0], ck = k0.filter(function (k) { return /docket/i.test(k); })[0];
+  var ev = rows.map(function (r) {
+    var st = String(r.op_auth_status || r.final_authority_status || ''), why = String(r.reason || r.final_authority_action || '');
+    var tx = st + ' ' + why, cls = /reinstat/i.test(tx) ? 'b' : /revok|suspen|cancel|terminat|withdraw|dismiss|refus|inactive|invol/i.test(tx) ? 'r' : /pend|applic/i.test(tx) ? 'y' : /grant|active|issued|new/i.test(tx) ? 'g' : '';
+    return { d: tlDate(dk ? r[dk] : ''), t: (st || '—') + (why && why.toLowerCase() !== st.toLowerCase() ? ' · ' + why : ''), s: [ck ? r[ck] : '', tk ? r[tk] : ''].filter(Boolean).join(' · '), c: cls };
+  }).sort(function (a, b) { return b.d.localeCompare(a.d); });
+  var n = function (c) { return ev.filter(function (e) { return e.c === c; }).length; };
+  var first = ev.slice().reverse().filter(function (e) { return e.d; })[0];
+  return '<div class="tls">' + (first ? '<span>First record: ' + esc(first.d) + '</span>' : '') + '<span style="color:#15803d">' + n('g') + ' active/granted</span><span style="color:#b91c1c">' + n('r') + ' revoked/inactive</span><span style="color:#1d4ed8">' + n('b') + ' reinstated</span></div>' +
+    '<div class="tlv">' + ev.map(function (e) { return '<div class="ev ' + e.c + '"><b>' + esc(e.t) + '</b><span class="d">' + esc(e.d || '') + '</span>' + (e.s ? '<div class="s">' + esc(e.s) + '</div>' : '') + '</div>'; }).join('') + '</div>';
+}
+function ccTLoad(btn) {
+  var box = btn.parentNode.querySelector('.cx-tlbox'), card0 = btn.closest('.cc'), idx = -1;
+  var all = document.querySelectorAll('.cc.cx'); for (var i = 0; i < all.length; i++) if (all[i] === card0) idx = i;
+  var c = null, dotEl = card0.querySelector('.cx-cols .cx-v'); var dot = dotEl ? dotEl.textContent.replace(/\D/g, '') : '';
+  [found, tFound, dFound].forEach(function (l) { (l || []).forEach(function (x) { if (!c && String(x.dot) === dot) c = x; }); });
+  if (box.classList.contains('on')) { box.classList.remove('on'); return; }
+  box.classList.add('on');
+  if (box.getAttribute('data-ok')) return;
+  if (!c) { box.innerHTML = '<p class="small">Open the carrier again to load its history.</p>'; return; }
+  box.innerHTML = '<p class="small">Loading history…</p>';
+  apiFetch('/api/profile?dot=' + encodeURIComponent(c.dot) + '&mc=' + encodeURIComponent(String((c.mc || [])[0] || '').replace(/\D/g, '')))
+    .then(function (r) { return r.json(); })
+    .then(function (d) { if (d.error) throw new Error(d.error); box.innerHTML = tlHtml(d.history); box.setAttribute('data-ok', '1'); })
+    .catch(function (e) { box.innerHTML = '<p class="small">Could not load the history: ' + esc(e.message || 'try again') + '</p>'; });
+}
+
+/* ---- 4) AI call script ---- */
+function aiScript(info) {
+  if (typeof planTier === 'function' && !planTier().ai) { upOpen('ai'); return; }
+  var m = document.getElementById('cxm');
+  if (!m) { m = document.createElement('div'); m.id = 'cxm'; m.className = 'cxm'; document.body.appendChild(m); }
+  m.style.display = 'flex';
+  m.innerHTML = '<div><h3>✨ AI call script</h3><div class="small">' + esc(info.name || '') + '</div><pre id="cxmT">Writing the script…</pre><div class="row"><button type="button" class="go" id="cxmC">Copy</button><button type="button" id="cxmR">Write again</button><button type="button" id="cxmX">Close</button></div></div>';
+  var pre = document.getElementById('cxmT');
+  document.getElementById('cxmX').onclick = function () { m.style.display = 'none'; };
+  m.onclick = function (e) { if (e.target === m) m.style.display = 'none'; };
+  document.getElementById('cxmC').onclick = function () { try { navigator.clipboard.writeText(pre.textContent); this.textContent = 'Copied ✓'; } catch (e) {} };
+  document.getElementById('cxmR').onclick = function () { aiScript(info); };
+  if (!session || !session.access_token) { pre.textContent = 'Please log in to use the AI assistant.'; return; }
+  var f = [];
+  f.push('Carrier: ' + info.name + (info.mc ? ' (' + info.mc + ')' : '') + (info.dot ? ', DOT ' + info.dot : ''));
+  if (info.where) f.push('Location: ' + info.where);
+  if (info.units != null) f.push('Fleet: ' + info.units + ' power units' + (info.drivers ? ', ' + info.drivers + ' drivers' : ''));
+  if (info.equipment) f.push('Equipment: ' + info.equipment);
+  if (info.cargo && info.cargo.length) f.push('Cargo carried: ' + info.cargo.slice(0, 5).join(', '));
+  if (info.age) f.push('Authority age: ' + info.age);
+  if (info.insurance) f.push('Insurance: ' + info.insurance);
+  if (info.officer) f.push('Owner / contact: ' + info.officer);
+  if (info.lane) f.push('Load to offer: ' + info.lane);
+  var q = 'Write a phone call script in simple English for a freight dispatcher named Jax at M&H Dispatch Solutions who is calling this US trucking carrier to offer dispatch services' + (info.lane ? ' and a specific load' : '') + '. Facts:\n' + f.join('\n') +
+    '\n\nInclude, in plain text with short labels and no markdown symbols: 1) a 10-second opening, 2) four discovery questions, 3) a 3-sentence pitch using the facts above, 4) short answers to three objections (already have a dispatcher, what is your fee, not interested), 5) a closing that asks for the next step, 6) a 20-second voicemail, 7) a 2-line WhatsApp follow-up. Keep it under 320 words and sound natural, not pushy.';
+  fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ question: q, history: [] }) })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { r: r, j: j }; }); })
+    .then(function (x) { pre.textContent = x.j.answer || x.j.error || ('Error ' + x.r.status); })
+    .catch(function () { pre.textContent = 'Network error. Try again.'; });
+}
+function ccScript(i) {
+  var c = found[i]; if (!c) return;
+  var since = ccDate(c.authSince || c.censusAddDate), ins = c.insurance || {};
+  aiScript({ name: c.name, mc: (c.mc || []).join(', '), dot: c.dot, where: c.address, units: c.powerUnits, drivers: c.drivers, cargo: c.cargo, officer: c.officer1,
+    age: since ? ccAge(since) : '', insurance: ins.bipdOnFile > 0 ? 'BI&PD $' + ins.bipdOnFile + 'K on file' : 'none found' });
+}
+
+/* ---- 5) Search history ---- */
+var HK = 'cd_hist';
+function hGet() { try { return JSON.parse(localStorage.getItem(HK) || '[]'); } catch (e) { return []; } }
+function hPut(a) { try { localStorage.setItem(HK, JSON.stringify(a.slice(0, 30))); } catch (e) {} }
+function hAdd(e) { var a = hGet().filter(function (x) { return x.key !== e.key; }); e.t = Date.now(); a.unshift(e); hPut(a); hDraw(); }
+function hLabel(f) {
+  return (f.m === 'mc' ? 'MC ' + f.from + '–' + f.to : 'Last ' + f.span + ' days') + (f.state ? ' · ' + f.state : '') + (f.center && f.rad ? ' · ' + f.rad + 'mi of ' + f.center : '') +
+    (f.min || f.max ? ' · ' + (f.min || 0) + '-' + (f.max || '∞') + ' trucks' : '') + (f.cargo ? ' · ' + f.cargo.split('|').length + ' cargo' : '');
+}
+(function () {
+  $('f').insertAdjacentHTML('afterend', '<div id="qhist" class="qh"></div>');
+  $('ssel').insertAdjacentHTML('beforebegin', '<select id="hsel" title="Your last bulk searches"><option value="">🕘 Recent searches…</option></select>');
+  $('hsel').onchange = function () {
+    var e = hGet().filter(function (x) { return x.key === $('hsel').value; })[0]; $('hsel').value = ''; if (!e) return;
+    if (bLoading) { alert('Wait for the current search to finish.'); return; }
+    ssApply(e.f); $('bgo').click();
+  };
+  $('f').addEventListener('submit', function () {
+    var t = $('type').value, q = $('q').value.trim(); if (!q) return;
+    hAdd({ k: 'q', key: 'q|' + t + '|' + q.toLowerCase(), type: t, q: q, label: q });
+  }, true);
+  $('bf').addEventListener('submit', function () { var f = ssCur(); hAdd({ k: 'b', key: 'b|' + JSON.stringify(f), f: f, label: hLabel(f) }); }, true);
+  $('qhist').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.className === 'clr') { hPut(hGet().filter(function (x) { return x.k !== 'q'; })); hDraw(); return; }
+    var x = hGet().filter(function (y) { return y.key === b.getAttribute('data-k'); })[0]; if (!x) return;
+    $('type').value = x.type; $('q').value = x.q; $('f').dispatchEvent(new Event('submit', { cancelable: true }));
+  });
+  hDraw();
+})();
+function hDraw() {
+  var a = hGet(), q = a.filter(function (x) { return x.k === 'q'; }).slice(0, 8), b = a.filter(function (x) { return x.k === 'b'; }).slice(0, 12);
+  $('qhist').innerHTML = q.length ? '<span class="lb">Recent:</span>' + q.map(function (x) { return '<button type="button" data-k="' + esc(x.key) + '" title="' + esc(x.type) + '">' + esc(x.label) + '</button>'; }).join('') + '<button type="button" class="clr">Clear</button>' : '';
+  $('hsel').innerHTML = '<option value="">🕘 Recent searches…</option>' + b.map(function (x) { return '<option value="' + esc(x.key) + '">' + esc(x.label) + '</option>'; }).join('');
+}
+
+/* ---- 6) Lane / cargo match + Load match ---- */
+var mtMode = 'lane', mtCg = {}, mtRows = [];
+(function () {
+  $('viewMatch').className = 'pad lane';
+  $('mtEq').innerHTML = '<span class="lbl">Equipment</span>' + EQUIP.map(function (c) { return '<label><input type="checkbox" value="' + esc(c) + '"> ' + esc(c) + '</label>'; }).join('');
+  $('mtCgDl').innerHTML = Array.prototype.map.call($('bcargo').querySelectorAll('input'), function (i) { return '<option value="' + esc(i.value) + '">'; }).join('');
+  Array.prototype.forEach.call($('viewMatch').querySelectorAll('.mt-tabs button'), function (b) {
+    b.onclick = function () {
+      mtMode = b.getAttribute('data-m'); $('viewMatch').className = 'pad ' + mtMode;
+      Array.prototype.forEach.call($('viewMatch').querySelectorAll('.mt-tabs button'), function (x) { x.className = x === b ? 'on' : ''; });
+    };
+  });
+  $('mtCgIn').addEventListener('change', function () {
+    var v = this.value.trim(), ok = Array.prototype.some.call($('bcargo').querySelectorAll('input'), function (i) { return i.value === v; });
+    if (ok) { mtCg[v] = 1; mtDrawCg(); } this.value = '';
+  });
+  $('mtCg').addEventListener('click', function (e) { var k = e.target.getAttribute('data-k'); if (k) { delete mtCg[k]; mtDrawCg(); } });
+  $('mtDate').value = new Date().toISOString().slice(0, 10);
+})();
+function mtDrawCg() { $('mtCg').innerHTML = Object.keys(mtCg).map(function (k) { return '<span class="cc-chip cc-ok" style="cursor:pointer" data-k="' + esc(k) + '" title="Remove">' + esc(k) + ' ✕</span>'; }).join(''); }
+function mtPhone(x) { return String(x || '').replace(/\D/g, ''); }
+function mtMsg(c) {
+  var l = $('mtO').value.trim() + ' to ' + ($('mtD').value.trim() || 'your area');
+  var det = mtMode === 'load' ? ' (pickup ' + $('mtDate').value + (+$('mtWt').value ? ', ' + $('mtWt').value + ' lbs' : '') + ($('mtCom').value.trim() ? ', ' + $('mtCom').value.trim() : '') + (+$('mtRate').value ? ', rate $' + $('mtRate').value : '') + ')' : '';
+  return 'Hi, this is Jax from M&H Dispatch Solutions. I have freight from ' + l + det + '. Do you have a truck available? Please reply with your rate and ETA. Thank you!';
+}
+$('mtGo').onclick = function () {
+  var o = $('mtO').value.trim();
+  if (!o) { $('mtMsg').textContent = 'Enter the pickup place (City, ST or ZIP).'; return; }
+  var av = getLeads().filter(function (x) { return lgMine(x) && x.avail && x.avail.where; });
+  var wh = []; av.forEach(function (x) { var w = x.avail.where.replace(/\|/g, ' '); if (wh.indexOf(w) === -1) wh.push(w); });
+  var eq = Array.prototype.map.call($('mtEq').querySelectorAll('input:checked'), function (i) { return i.value; }).join('|');
+  var url = '/api/bulk?mode=lane&origin=' + encodeURIComponent(o) + '&dest=' + encodeURIComponent($('mtD').value.trim()) + '&radius=' + $('mtR').value + '&equip=' + encodeURIComponent(eq) +
+    '&cargo=' + encodeURIComponent(Object.keys(mtCg).join('|')) + '&min=' + encodeURIComponent($('mtMin').value) + '&max=' + encodeURIComponent($('mtMax').value) + '&av=' + encodeURIComponent(wh.join('|'));
+  $('mtMsg').className = 'small'; $('mtMsg').textContent = 'Searching carriers near ' + o + '…'; $('mtRes').innerHTML = ''; $('mtAv').innerHTML = ''; $('mtGo').disabled = true;
+  apiFetch(url).then(function (r) { return r.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { d = { error: 'Server timed out. Try a smaller radius.' }; } return { r: r, d: d }; }); })
+    .then(function (x) { if (!x.r.ok) throw new Error(x.d.error || 'Error ' + x.r.status); mtRender(x.d, av); })
+    .catch(function (e) { $('mtMsg').className = 'err'; $('mtMsg').textContent = e.message || 'Connection problem.'; })
+    .then(function () { $('mtGo').disabled = false; });
+};
+function mtRender(d, av) {
+  mtRows = d.rows || [];
+  var pick = $('mtDate').value, hits = [];
+  av.forEach(function (x) {
+    var mi = d.avail ? d.avail[x.avail.where.replace(/\|/g, ' ')] : null;
+    if (mi == null || mi > d.radius) return;
+    if (mtMode === 'load' && pick && x.avail.date && x.avail.date > pick) return;
+    hits.push({ x: x, mi: mi });
+  });
+  hits.sort(function (a, b) { return a.mi - b.mi; });
+  $('mtMsg').className = 'small';
+  $('mtMsg').textContent = mtRows.length + ' carrier(s) near ' + (d.origin ? d.origin.label : '') + (d.dest ? ' → ' + d.dest : '') + ' · ' + (d.dropped || 0) + ' removed (authority not Active)' + (d.free ? ' · Free plan shows the top 5. Upgrade to see all.' : '') + ((d.warnings || []).length ? ' · ' + d.warnings.join(' ') : '');
+  $('mtAv').innerHTML = hits.length ? '<div class="mt-h">🚚 Your available trucks near the pickup (' + hits.length + ')</div>' + hits.map(function (h) {
+    var x = h.x, a = x.avail, ph = mtPhone(x.phone), wa = ph.length === 10 ? '1' + ph : ph;
+    return '<div class="mt-card"><span class="mt-sc">' + h.mi + '<small style="font-size:10px;margin-left:2px">mi</small></span><div style="flex:1"><h4>' + esc(x.name) + '</h4><div class="small">' + esc(a.where) + ' · free ' + esc(a.date || '—') + (a.eq ? ' · ' + esc(a.eq) : '') + (a.note ? ' · ' + esc(a.note) : '') + '</div><div class="acts">' +
+      (ph ? '<a href="tel:' + ph + '">📞 Call</a><a target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(mtMsg()) + '">💬 Offer load</a>' : '') + (x.email ? '<a href="mailto:' + esc(x.email) + '?subject=' + encodeURIComponent('Load: ' + $('mtO').value + ' to ' + $('mtD').value) + '&body=' + encodeURIComponent(mtMsg()) + '">✉ Email</a>' : '') + '</div></div></div>';
+  }).join('') : '<div class="small" style="margin:6px 0">No trucks from your Availability list are near this pickup.</div>';
+  $('mtRes').innerHTML = '<div class="mt-h">🔎 Carriers near the pickup (' + mtRows.length + ')</div>' + (mtRows.length ? mtRows.map(function (c, i) {
+    var ph = mtPhone(c.phone || c.cellPhone), wa = ph.length === 10 ? '1' + ph : ph, cl = c.score >= 75 ? '' : c.score >= 55 ? ' m' : ' l';
+    return '<div class="mt-card"><span class="mt-sc' + cl + '">' + c.score + '</span><div style="flex:1"><h4><a href="#" class="cdopen" data-dot="' + esc(c.dot) + '">' + esc(c.name) + '</a> <span class="small">' + esc(c.mc) + ' · DOT ' + esc(c.dot) + '</span></h4>' +
+      '<div class="small">' + esc(loc(c)) + ' · ' + c.powerUnits + ' trucks · ' + esc(c.equipment) + ' · <b style="color:#15803d">Authority Active</b></div><div class="why">' + (c.reasons || []).map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '</div><div class="acts">' +
+      (ph ? '<a href="tel:' + ph + '">📞 Call</a><a target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(mtMsg()) + '">💬 WhatsApp load</a>' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Load: ' + $('mtO').value + ' to ' + $('mtD').value) + '&body=' + encodeURIComponent(mtMsg()) + '">✉ Email</a>' : '') +
+      '<button type="button" onclick="mtSave(' + i + ')">⭐ Save lead</button><button type="button" onclick="mtScript(' + i + ')">✨ AI call script</button></div></div></div>';
+  }).join('') : '<div class="small">No active carriers found. Try a bigger radius or fewer filters.</div>');
+}
+function mtSave(i) {
+  var c = mtRows[i]; if (!c) return;
+  var cap = planTier().leads, l = getLeads();
+  if (l.filter(lgMine).length >= cap) { upOpen('limit'); return; }
+  if (l.some(function (y) { return y.dot === c.dot; })) { alert('Already in My Leads.'); return; }
+  l.push({ dot: c.dot, mc: c.mc, name: c.name, address: loc(c) === '—' ? '' : loc(c), authorized: 'Active', common: '', units: c.powerUnits, email: c.email, phone: c.phone || c.cellPhone, officer: c.officer, status: 'New', follow: '', note: 'Lane match ' + $('mtO').value + ' to ' + $('mtD').value });
+  setLeads(l); renderLeads(); planBar(); alert('Saved to My Leads.');
+}
+function mtScript(i) {
+  var c = mtRows[i]; if (!c) return;
+  aiScript({ name: c.name, mc: c.mc, dot: c.dot, where: loc(c), units: c.powerUnits, drivers: c.drivers, equipment: c.equipment, cargo: c.cargo, officer: c.officer,
+    lane: $('mtO').value + ' to ' + $('mtD').value + (mtMode === 'load' ? ', pickup ' + $('mtDate').value + ($('mtCom').value.trim() ? ', ' + $('mtCom').value.trim() : '') : '') });
+}
+var _sv11 = showView;
+showView = function (v) { _sv11(v); $('viewMatch').style.display = v === 'match' ? '' : 'none'; };
 </script>
 </body>
 </html>
