@@ -370,11 +370,64 @@ async function freeBump(uid, n) {
 }
 
 // Builds the filter part of the query (everything except paging)
+// ================= Geo helpers: radius search + lane matching =================
+let GEO = null;
+try { GEO = require('./_geo.js'); } catch (e) { GEO = null; }
+const stCenters = {};
+function stateCenter(st) {
+  if (stCenters[st]) return stCenters[st];
+  let a = 0, b = 0, n = 0;
+  Object.keys(GEO.cities).forEach((k) => { if (k.slice(-2) === st) { a += GEO.cities[k][0]; b += GEO.cities[k][1]; n++; } });
+  return (stCenters[st] = n ? [a / n, b / n] : null);
+}
+// "75201" | "Dallas, TX" | "TX"  ->  { p:[lat,lng], label, st }
+function geoPoint(txt) {
+  if (!GEO) return null;
+  const t = String(txt || '').trim();
+  if (!t) return null;
+  const z = t.match(/\b(\d{5})\b/);
+  if (z && GEO.zips[z[1]]) return { p: GEO.zips[z[1]], label: z[1] };
+  const m = t.toUpperCase().match(/^(.*?)[ ,]+([A-Z]{2})$/);
+  if (m) {
+    const city = m[1].replace(/[^A-Z0-9 .'\-]/g, '').replace(/\s+/g, ' ').trim();
+    if (GEO.cities[city + '|' + m[2]]) return { p: GEO.cities[city + '|' + m[2]], label: city + ', ' + m[2], st: m[2], city: city };
+    const alt = city.replace(/^SAINT /, 'ST ').replace(/^ST\. /, 'ST ').replace(/^ST /, 'SAINT ');
+    if (GEO.cities[alt + '|' + m[2]]) return { p: GEO.cities[alt + '|' + m[2]], label: alt + ', ' + m[2], st: m[2], city: alt };
+  }
+  if (/^[A-Za-z]{2}$/.test(t) && stateCenter(t.toUpperCase())) return { p: stateCenter(t.toUpperCase()), label: t.toUpperCase(), st: t.toUpperCase(), wide: true };
+  return null;
+}
+function miles(a, b) {
+  const r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r;
+  const x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2;
+  return 2 * 3958.8 * Math.asin(Math.sqrt(x));
+}
+function citiesNear(p, mi, max) {
+  const out = [];
+  Object.keys(GEO.cities).forEach((k) => {
+    const d = miles(p, GEO.cities[k]);
+    if (d <= mi) out.push({ city: k.slice(0, -3), st: k.slice(-2), d: d });
+  });
+  out.sort((a, b) => a.d - b.d);
+  return out.slice(0, max || 350);
+}
+// PostgREST filter text:  or(and(state.eq.TX,city.in.("A","B")),and(...))
+function radiusClause(q) {
+  const mi = Math.max(5, Math.min(300, parseInt(q.radius, 10) || 0));
+  if (!q.center || !parseInt(q.radius, 10)) return '';
+  const g = geoPoint(q.center);
+  if (!g) return 'or(state.eq.ZZ)';
+  const by = {};
+  citiesNear(g.p, mi, 350).forEach((c) => { (by[c.st] = by[c.st] || []).push('"' + c.city.replace(/["\\]/g, '') + '"'); });
+  const parts = Object.keys(by).map((st) => 'and(state.eq.' + st + ',city.in.(' + by[st].join(',') + '))');
+  return parts.length ? 'or(' + parts.join(',') + ')' : 'or(state.eq.ZZ)';
+}
+
 function censusFilter(q, mode, f, t, from, to) {
   const p = [];
   if (mode === 'mc') {
     p.push('mc_n=gte.' + f, 'mc_n=lte.' + t);
-  } else if (mode === 'granted') {
+  } else if (mode === 'granted' || mode === 'lane') {
     /* dates come from the authority history, not from add_date */
   } else {
     p.push('add_date=gte.' + from, 'add_date=lt.' + nextDay(to));
@@ -386,7 +439,12 @@ function censusFilter(q, mode, f, t, from, to) {
   const cityQ = String(q.city || '').toUpperCase().replace(/[^A-Z0-9 .\-]/g, '').trim();
   if (cityQ) p.push('city=ilike.' + encodeURIComponent('*' + cityQ + '*'));
   if (q.hasemail === '1') p.push('email=not.is.null');
-  if (q.hasphone === '1') p.push('or=' + encodeURIComponent('(phone.not.is.null,cell_phone.not.is.null)'));
+  const ors = [];
+  if (q.hasphone === '1') ors.push('or(phone.not.is.null,cell_phone.not.is.null)');
+  const rc = radiusClause(q);
+  if (rc) ors.push(rc);
+  if (ors.length === 1) p.push('or=' + encodeURIComponent(ors[0].slice(2)));
+  else if (ors.length > 1) p.push('and=' + encodeURIComponent('(' + ors.join(',') + ')'));
   const minU = parseInt(q.min, 10) || 0, maxU = parseInt(q.max, 10) || 0;
   if (minU) p.push('power_units=gte.' + minU);
   if (maxU) p.push('power_units=lte.' + maxU);
@@ -864,7 +922,9 @@ async function runSync() {
   }
   let recheck = null;
   try { if (left() > 9000) recheck = await refreshStatuses(left, to); } catch (e) { recheck = { error: String(e.message || e) }; }
-  return { ok: true, complete: complete, window: { from: from, to: to }, found: all.length, saved: added, remaining: todo.length - done, newestFmcsaDate: newest, recheck: recheck };
+  let fleet = null;
+  try { if (left() > 9000) fleet = await snapshotFleet(left, to); } catch (e) { fleet = { error: String(e.message || e) }; }
+  return { ok: true, complete: complete, fleet: fleet, window: { from: from, to: to }, found: all.length, saved: added, remaining: todo.length - done, newestFmcsaDate: newest, recheck: recheck };
 }
 
 // Re-check the status of recently saved carriers (a granted MC can go Inactive / revoked later)
@@ -894,6 +954,26 @@ async function refreshStatuses(left, today) {
     checked += g.length;
   }
   return { checked: checked, notActive: changed };
+}
+
+// Daily fleet-size snapshots for carriers people looked at (feeds the Fleet growth tracker)
+async function snapshotFleet(left, today) {
+  const r = await sb('fleet_history?select=dot_number,snap_date&order=snap_date.desc&limit=4000', { ms: 10000 });
+  const rows = await r.json();
+  const last = {};
+  rows.forEach((x) => { if (!last[x.dot_number]) last[x.dot_number] = x.snap_date; });
+  const dots = Object.keys(last).filter((d) => last[d] <= isoDaysAgo(7) && last[d] >= isoDaysAgo(150)).slice(0, 240);
+  const lk = await liveKeys();
+  const mp = liveMapper(lk);
+  const q = (g) => g.map((d) => "'" + d + "','" + d.padStart(8, '0') + "'").join(',');
+  let n = 0;
+  for (let i = 0; i < dots.length && left() > 6000; i += 60) {
+    const g = dots.slice(i, i + 60);
+    const found = await soda({ $where: mp.cols.dot + ' in (' + q(g) + ')', $limit: 1000 }, 15000, 2);
+    const list = found.map((raw) => mp.row(raw)).filter((x) => x.dot).map((x) => ({ dot_number: Number(x.dot), snap_date: today, power_units: x.powerUnits || 0, drivers: x.drivers || 0 }));
+    if (list.length) { await sbUpsert('fleet_history?on_conflict=dot_number,snap_date', list); n += list.length; }
+  }
+  return { snapshots: n, watching: dots.length };
 }
 
 // Is this date range already in the database? (the last sync must be less than 48 hours old)
@@ -1015,6 +1095,60 @@ module.exports = async (req, res) => {
     const who = await requireUser(req, res);
     if (who === null) return;
     const isPro = who === true || !!who._pro;
+
+
+    // ---- Lane / load matching: carriers near the pickup, scored on cargo, equipment, fleet and lane ----
+    if (req.query.mode === 'lane') {
+      if (!GEO) return res.status(500).json({ error: 'Location data (api/_geo.js) is missing. Upload it with the other api files.' });
+      const og = geoPoint(req.query.origin), dg = geoPoint(req.query.dest);
+      if (!og) return res.status(400).json({ error: 'Enter the pickup place as City, ST (for example Dallas, TX) or a ZIP code.' });
+      const radius = Math.max(10, Math.min(300, parseInt(req.query.radius, 10) || 100));
+      const eqW = String(req.query.equip || '').split('|').filter((x) => EQUIP_OK.indexOf(x) !== -1);
+      const cgW = String(req.query.cargo || '').split('|').filter((x) => CARGO[x]);
+      const flt = censusFilter({ center: req.query.origin, radius: radius, min: req.query.min, max: req.query.max, hasphone: '1', hasemail: req.query.hasemail }, 'lane', '', '', '', '');
+      const r = await sb('census?select=' + SELECT + '&' + flt + '&order=power_units.desc.nullslast&limit=600', { ms: 28000 });
+      const raw = await r.json();
+      if (!Array.isArray(raw)) return res.status(502).json({ error: 'Census search failed. Try a smaller radius.' });
+      const dst = dg && dg.st ? dg.st : '';
+      let list = raw.map((c) => {
+        const cp = c.city && c.state ? GEO.cities[String(c.city).toUpperCase() + '|' + c.state] : null;
+        const d = cp ? miles(og.p, cp) : radius * 0.85;
+        const why = [];
+        let sc = Math.max(0, 45 * (1 - d / radius));
+        why.push(Math.round(d) + ' mi from pickup');
+        const cg = (c.cargo || []);
+        if (cgW.length) {
+          const hit = cgW.filter((x) => cg.indexOf(x) !== -1);
+          sc += 25 * hit.length / cgW.length;
+          if (hit.length) why.push('Cargo: ' + hit.slice(0, 2).join(', ') + (hit.length > 2 ? ' +' + (hit.length - 2) : ''));
+        } else sc += 12;
+        if (eqW.length) {
+          if (eqW.indexOf(c.equipment) !== -1) { sc += 15; why.push('Equipment: ' + c.equipment); }
+        } else sc += 8;
+        const pu = c.power_units || 0, minU = parseInt(req.query.min, 10) || 0;
+        sc += minU ? (pu >= minU ? 10 : 0) : Math.min(10, pu);
+        if (dst && c.state === dst) { sc += 5; why.push('Based in destination state'); }
+        return { c: c, d: d, score: Math.round(Math.min(100, sc)), why: why };
+      });
+      list.sort((a, b) => b.score - a.score);
+      list = list.slice(0, 90);
+      const warnings = [];
+      const au = await loadAuthority(list.map((x) => String(x.c.dot_number)), warnings);
+      let dropped = 0;
+      if (au.ok) {
+        list = list.filter((x) => {
+          const st = statusOf(au.map[stripZeros(x.c.dot_number)] || [], x.c.mc_n ? String(x.c.mc_n) : '', au.statusCol, au.typeCol);
+          x.auth = st;
+          if (st === 'Active') return true;
+          dropped++; return false;
+        });
+      } else warnings.push('Authority could not be checked live; showing saved data.');
+      const rows = list.slice(0, 60).map((x) => Object.assign(rowOut(x.c), { score: x.score, miles: Math.round(x.d), reasons: x.why, authority: x.auth || 'Unknown' }));
+      const avail = {};
+      String(req.query.av || '').split('|').slice(0, 60).forEach((w) => { const g = geoPoint(w); avail[w] = g && !g.wide ? Math.round(miles(og.p, g.p)) : null; });
+      const free = !isPro;
+      return res.status(200).json({ rows: free ? rows.slice(0, 5) : rows, total: rows.length, free: free, origin: { label: og.label }, dest: dg ? dg.label : '', radius: radius, avail: avail, dropped: dropped, warnings: warnings });
+    }
 
     const mode = String(req.query.mode || 'mc');
     const from = String(req.query.from || '').trim();
