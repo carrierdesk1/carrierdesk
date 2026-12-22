@@ -1111,6 +1111,8 @@ module.exports = async (req, res) => {
       const cgW = String(req.query.cargo || '').split('|').filter((x) => CARGO[x]);
       const CH = 25, SZ = 300;
       const stCities = Object.keys(GEO.cities).filter((k) => k.slice(-2) === st).map((k) => ({ city: k.slice(0, -3), d: miles(og.p, GEO.cities[k]) })).sort((a, b) => a.d - b.d);
+      const dh = parseInt(req.query.dh, 10) || 0;   // maximum deadhead miles (0 = no limit)
+      if (dh) stCities.splice(0, stCities.length, ...stCities.filter((x) => x.d <= dh));
       const base = censusFilter({ state: st, equip: eqW.join('|'), cargo: cgW.join('|'), match: req.query.match, min: req.query.min, max: req.query.max, hasphone: '1', hasemail: req.query.hasemail }, 'lane', '', '', '', '');
       let page = Math.max(0, parseInt(req.query.page, 10) || 0), off = Math.max(0, parseInt(req.query.off, 10) || 0);
       const t0 = Date.now(), warnings = [];
