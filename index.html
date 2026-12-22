@@ -3760,7 +3760,7 @@ function mtLoadText(who, dh) {
   if (mtEqText()) L.push('Equipment: ' + mtEqText());
   if (rate) L.push('Rate: $' + Number(rate).toLocaleString('en-US'));
   L.push('');
-  L.push('Are you available? Please reply with your rate and ETA. Thank you!');
+  L.push('Are you available?');
   return L.join('\n');
 }
 function mtCopy(text, btn) {
