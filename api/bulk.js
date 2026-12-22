@@ -1097,57 +1097,61 @@ module.exports = async (req, res) => {
     const isPro = who === true || !!who._pro;
 
 
-    // ---- Lane / load matching: carriers near the pickup, scored on cargo, equipment, fleet and lane ----
+    // ---- Load match: every Active carrier in the PICKUP STATE, nearest first (deadhead), paged ----
     if (req.query.mode === 'lane') {
       if (!GEO) return res.status(500).json({ error: 'Location data (api/_geo.js) is missing. Upload it with the other api files.' });
       const og = geoPoint(req.query.origin), dg = geoPoint(req.query.dest);
-      if (!og) return res.status(400).json({ error: 'Enter the pickup place as City, ST (for example Dallas, TX) or a ZIP code.' });
-      const radius = Math.max(10, Math.min(300, parseInt(req.query.radius, 10) || 100));
+      if (!og) return res.status(400).json({ error: 'Enter the pickup place as City, ST (for example Houston, TX) or a ZIP code.' });
+      let st = og.st;
+      if (!st) {   // a ZIP code: use the state of the nearest city
+        let best = 1e9;
+        Object.keys(GEO.cities).forEach((k) => { const d = miles(og.p, GEO.cities[k]); if (d < best) { best = d; st = k.slice(-2); } });
+      }
       const eqW = String(req.query.equip || '').split('|').filter((x) => EQUIP_OK.indexOf(x) !== -1);
       const cgW = String(req.query.cargo || '').split('|').filter((x) => CARGO[x]);
-      const flt = censusFilter({ center: req.query.origin, radius: radius, min: req.query.min, max: req.query.max, hasphone: '1', hasemail: req.query.hasemail }, 'lane', '', '', '', '');
-      const r = await sb('census?select=' + SELECT + '&' + flt + '&order=power_units.desc.nullslast&limit=600', { ms: 28000 });
-      const raw = await r.json();
-      if (!Array.isArray(raw)) return res.status(502).json({ error: 'Census search failed. Try a smaller radius.' });
-      const dst = dg && dg.st ? dg.st : '';
-      let list = raw.map((c) => {
-        const cp = c.city && c.state ? GEO.cities[String(c.city).toUpperCase() + '|' + c.state] : null;
-        const d = cp ? miles(og.p, cp) : radius * 0.85;
-        const why = [];
-        let sc = Math.max(0, 45 * (1 - d / radius));
-        why.push(Math.round(d) + ' mi from pickup');
-        const cg = (c.cargo || []);
-        if (cgW.length) {
-          const hit = cgW.filter((x) => cg.indexOf(x) !== -1);
-          sc += 25 * hit.length / cgW.length;
+      const CH = 25, SZ = 300;
+      const stCities = Object.keys(GEO.cities).filter((k) => k.slice(-2) === st).map((k) => ({ city: k.slice(0, -3), d: miles(og.p, GEO.cities[k]) })).sort((a, b) => a.d - b.d);
+      const base = censusFilter({ state: st, equip: eqW.join('|'), cargo: cgW.join('|'), match: req.query.match, min: req.query.min, max: req.query.max, hasphone: '1', hasemail: req.query.hasemail }, 'lane', '', '', '', '');
+      let page = Math.max(0, parseInt(req.query.page, 10) || 0), off = Math.max(0, parseInt(req.query.off, 10) || 0);
+      const t0 = Date.now(), warnings = [];
+      let acc = [], dropped = 0, next = null;
+      for (let it = 0; it < 4; it++) {
+        const cutAt = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n === 2 ? 6 : 6 + (n - 2) * CH);
+      const slice = stCities.slice(cutAt(page), cutAt(page + 1));
+        if (!slice.length) { next = null; break; }
+        const cl = slice.map((x) => '"' + x.city.replace(/["\\]/g, '') + '"').join(',');
+        const r = await sb('census?select=' + SELECT + '&' + base + '&city=in.(' + encodeURIComponent(cl) + ')&order=city.asc,dot_number.asc&limit=' + SZ + '&offset=' + off, { ms: 22000 });
+        const raw = await r.json();
+        if (!Array.isArray(raw)) return res.status(502).json({ error: 'Census search failed. Try again.' });
+        let list = raw.map((c) => {
+          const cp = c.city && c.state ? GEO.cities[String(c.city).toUpperCase() + '|' + c.state] : null;
+          const why = [];
+          if (eqW.length && eqW.indexOf(c.equipment) !== -1) why.push('Equipment: ' + c.equipment);
+          const hit = cgW.filter((x) => (c.cargo || []).indexOf(x) !== -1);
           if (hit.length) why.push('Cargo: ' + hit.slice(0, 2).join(', ') + (hit.length > 2 ? ' +' + (hit.length - 2) : ''));
-        } else sc += 12;
-        if (eqW.length) {
-          if (eqW.indexOf(c.equipment) !== -1) { sc += 15; why.push('Equipment: ' + c.equipment); }
-        } else sc += 8;
-        const pu = c.power_units || 0, minU = parseInt(req.query.min, 10) || 0;
-        sc += minU ? (pu >= minU ? 10 : 0) : Math.min(10, pu);
-        if (dst && c.state === dst) { sc += 5; why.push('Based in destination state'); }
-        return { c: c, d: d, score: Math.round(Math.min(100, sc)), why: why };
-      });
-      list.sort((a, b) => b.score - a.score);
-      list = list.slice(0, 90);
-      const warnings = [];
-      const au = await loadAuthority(list.map((x) => String(x.c.dot_number)), warnings);
-      let dropped = 0;
-      if (au.ok) {
-        list = list.filter((x) => {
-          const st = statusOf(au.map[stripZeros(x.c.dot_number)] || [], x.c.mc_n ? String(x.c.mc_n) : '', au.statusCol, au.typeCol);
-          x.auth = st;
-          if (st === 'Active') return true;
-          dropped++; return false;
+          return { c: c, d: cp ? miles(og.p, cp) : 9999, why: why };
         });
-      } else warnings.push('Authority could not be checked live; showing saved data.');
-      const rows = list.slice(0, 60).map((x) => Object.assign(rowOut(x.c), { score: x.score, miles: Math.round(x.d), reasons: x.why, authority: x.auth || 'Unknown' }));
+        if (list.length) {
+          const au = await loadAuthority(list.map((x) => String(x.c.dot_number)), warnings);
+          if (au.ok) {
+            list = list.filter((x) => {
+              const sx = statusOf(au.map[stripZeros(x.c.dot_number)] || [], x.c.mc_n ? String(x.c.mc_n) : '', au.statusCol, au.typeCol);
+              if (sx === 'Active') { x.auth = sx; return true; }
+              dropped++; return false;
+            });
+          } else warnings.push('Authority could not be checked live; showing saved data.');
+        }
+        acc = acc.concat(list);
+        if (raw.length >= SZ) { off += SZ; } else { page++; off = 0; }
+        next = cutAt(page) < stCities.length ? { page: page, off: off } : null;
+        if (!next || acc.length >= 40 || Date.now() - t0 > 18000) break;
+      }
+      acc.sort((a, b) => a.d - b.d);
+      const rows = acc.map((x) => Object.assign(rowOut(x.c), { miles: x.d >= 9999 ? null : Math.round(x.d), reasons: x.why, authority: x.auth || 'Unknown' }));
       const avail = {};
       String(req.query.av || '').split('|').slice(0, 60).forEach((w) => { const g = geoPoint(w); avail[w] = g && !g.wide ? Math.round(miles(og.p, g.p)) : null; });
       const free = !isPro;
-      return res.status(200).json({ rows: free ? rows.slice(0, 5) : rows, total: rows.length, free: free, origin: { label: og.label }, dest: dg ? dg.label : '', radius: radius, avail: avail, dropped: dropped, warnings: warnings });
+      return res.status(200).json({ rows: free ? rows.slice(0, 5) : rows, next: free ? null : next, free: free, state: st, origin: { label: og.label }, dest: dg ? dg.label : '', avail: avail, dropped: dropped, cities: stCities.length, warnings: warnings });
     }
 
     const mode = String(req.query.mode || 'mc');
