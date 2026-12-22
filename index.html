@@ -3819,7 +3819,7 @@ function mtRender(d, av, fresh) {
       (c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Load: ' + $('mtO').value + ' to ' + $('mtD').value) + '&body=' + encodeURIComponent(mtLoadText(nm ? nm.charAt(0) + nm.slice(1).toLowerCase() : '')) + '">Email</a>' : '') +
       '<button type="button" onclick="mtCopyFor(' + i + ', this)">Copy message</button><button type="button" onclick="mtSave(' + i + ')">Save lead</button><button type="button" onclick="mtScript(' + i + ')">AI call script</button></div></div></div>';
   }).join('') : '<div class="small">No active carriers found with these filters. Increase deadhead or remove some filters (equipment, cargo, trucks).</div>');
-  $('mtMore').innerHTML = mtNext ? '<button type="button" class="go" id="mtMoreB">Load more carriers (farther away)</button>' : (mtRows.length ? '<span class="small">That is every active carrier found in ' + esc(mtState) + '.</span>' : '');
+  $('mtMore').innerHTML = mtNext ? '<button type="button" class="go" id="mtMoreB">Load more carriers</button>' : (mtRows.length ? '<span class="small">That is every active carrier found in ' + esc(mtState) + '.</span>' : '');
   if ($('mtMoreB')) $('mtMoreB').onclick = function () { mtRun(false); };
   mtBar();
 }
