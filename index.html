@@ -23,30 +23,6 @@
 <meta name="twitter:description" content="Find and vet US carriers by MC or DOT number, check authority and insurance, track leads and keep documents in one place. Built for freight dispatchers.">
 <meta name="twitter:image" content="https://carrierdesk.vercel.app/og-image.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"CarrierDesk","url":"https://carrierdesk.vercel.app/","description":"Find and vet US carriers by MC or DOT number, check authority and insurance, track leads and keep documents in one place. Built for freight dispatchers.","image":"https://carrierdesk.vercel.app/logo.png"}</script>
-<style id="lanecss">
-.lane{margin-top:18px;overflow:hidden}
-.lane>summary{cursor:pointer;padding:14px 18px;font-weight:700;list-style:none}
-.lane>summary::-webkit-details-marker{display:none}
-.lane>summary .small{font-weight:400;margin-left:8px}
-.lane .bform input,.lane .bform select{flex:1 1 170px;min-width:0}
-.lane .bform #ltrucks{flex:0 1 110px}
-.lane .lmsg{padding:0 18px 12px}
-.lane .lmsg.err{color:var(--bad)}
-.lane .bw{margin:0 12px 12px}
-.fg{font-size:12px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap}
-.fg.up{background:#dcfce7;color:#15803d}.fg.dn{background:#fee2e2;color:#b91c1c}
-.rdy{display:block;margin-top:4px;font-size:11px;font-weight:700;white-space:nowrap}
-.rdy.ok{color:#15803d}.rdy.wait{color:#b45309}.rdy.no{color:#b91c1c}
-.tl{position:relative;margin:14px 0 4px 8px;padding-left:22px;border-left:2px solid var(--line)}
-.tl .ev{position:relative;margin-bottom:16px}
-.tl .ev:before{content:"";position:absolute;left:-30px;top:3px;width:12px;height:12px;border-radius:50%;background:#94a3b8;border:2px solid #fff}
-.tl .ev.g:before{background:#16a34a}.tl .ev.b:before{background:#dc2626}.tl .ev.p:before{background:#f59e0b}
-.tl .d{font-weight:700;font-size:13px}.tl .t{font-size:13px}.tl .r{font-size:12px;color:var(--mut)}
-.tflags div{margin:5px 0;font-size:13px;font-weight:600}
-#scOut{min-height:340px;white-space:pre-wrap;line-height:1.5}
-html.dark .tl .ev:before{border-color:#111c33}
-html.dark .fg.up{background:#14532d;color:#bbf7d0}html.dark .fg.dn{background:#7f1d1d;color:#fecaca}
-</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>try{if(localStorage.getItem('cd_theme')==='dark')document.documentElement.className='dark';}catch(e){}</script>
@@ -656,7 +632,7 @@ a.pl-ct:hover{background:#fff1f1;text-decoration:none}
       <div class="bulkgrid">
         <form id="bf" class="panel bpanel">
           <div class="ptitle">🔍 Bulk search</div>
-          <div class="bform" style="padding-bottom:0"><select id="ssel"><option value="">Saved searches…</option></select><button type="button" id="ssrun">▶ Run</button><button type="button" id="sssave">💾 Save current</button><label class="psz" title="Alert works for Date range searches"><input type="checkbox" id="ssalert" style="width:16px;height:16px;padding:0"> 🔔 alert</label><button type="button" id="ssdel">🗑</button><select id="shsel" title="Your last searches"><option value="">🕘 History…</option></select></div>
+          <div class="bform" style="padding-bottom:0"><select id="ssel"><option value="">Saved searches…</option></select><button type="button" id="ssrun">▶ Run</button><button type="button" id="sssave">💾 Save current</button><label class="psz" title="Alert works for Date range searches"><input type="checkbox" id="ssalert" style="width:16px;height:16px;padding:0"> 🔔 alert</label><button type="button" id="ssdel">🗑</button></div>
           <div id="salert" class="notice" style="display:none;margin:12px 16px 0"></div>
           <div class="bform">
             <select id="bmode"><option value="mc">MC range</option><option value="date">Date range (new carriers)</option><option value="granted">Authority active (MC granted in date range)</option></select>
@@ -690,31 +666,6 @@ a.pl-ct:hover{background:#fff1f1;text-decoration:none}
         </form>
         <div class="sg" id="sg"></div>
       </div>
-
-      <details class="panel lane" id="lanep">
-        <summary>🚛 Lane &amp; Load match <span class="small">Find carriers for a lane, rank them for a load, get an AI call script</span></summary>
-        <div class="bform">
-          <input id="lpick" placeholder="Pickup: City, ST (e.g. Dallas, TX)" autocomplete="off">
-          <input id="ldel" placeholder="Delivery: City, ST or state (e.g. Atlanta, GA)" autocomplete="off">
-          <input id="lrad" type="number" min="0" max="1500" placeholder="Radius miles (e.g. 300)">
-          <select id="lequip"><option value="">Equipment: any</option></select>
-          <select id="lcargo"><option value="">Cargo: any</option></select>
-          <input id="ltrucks" type="number" min="1" value="1" title="Trucks needed">
-          <input id="lload" placeholder="Load notes (optional): e.g. 42k lbs, pickup Friday" autocomplete="off" style="flex:2 1 300px">
-          <input id="lco" placeholder="Your company" autocomplete="off">
-          <div class="chips">
-            <label><input type="checkbox" id="lready"> Only contract-ready</label>
-            <label><input type="checkbox" id="lgrow"> Only growing fleets</label>
-            <label><input type="checkbox" id="llead"> Include my saved leads when ranking</label>
-          </div>
-          <button type="button" class="go" id="lapply">🎯 Apply lane to search</button>
-          <button type="button" class="btn-o" id="lfetch">🔍 Apply &amp; fetch</button>
-          <button type="button" class="btn-o" id="lrank">📊 Rank loaded carriers for this load</button>
-          <button type="button" id="lclear" title="Clears the lane and the state / equipment / cargo filters it set">Clear lane</button>
-        </div>
-        <div id="lmsg" class="lmsg small"></div>
-        <div class="bw" id="lres"></div>
-      </details>
 
       <div id="bmsg"></div>
       <div class="strip" id="bstrip" style="display:none">
@@ -769,7 +720,7 @@ a.pl-ct:hover{background:#fff1f1;text-decoration:none}
     <!-- Team -->
     <section id="viewAI" class="pad" style="display:none;margin-top:24px"><div class="panel" style="padding:18px"><h3 style="margin:0 0 4px">AI Assistant</h3>
 <p class="small" style="margin:0 0 12px">Ask any dispatch question: carrier vetting, rates, rate confirmations, detention, scripts, messages. It has no live load or rate data.</p>
-<div class="ai-chips"><button type="button" onclick="aiSend(this.textContent)">Rate confirmation mein kya check karun?</button><button type="button" onclick="aiSend(this.textContent)">New authority carrier ko book karun ya nahi?</button><button type="button" onclick="aiSend(this.textContent)">Broker se rate kaise negotiate karun?</button><button type="button" onclick="aiSend(this.textContent)">Carrier ko cold call script likh do</button></div>
+<div class="ai-chips"><button type="button" onclick="aiSend(this.textContent)">What should I check in a rate confirmation?</button><button type="button" onclick="aiSend(this.textContent)">Should I book a new authority carrier?</button><button type="button" onclick="aiSend(this.textContent)">How do I negotiate a rate with a broker?</button><button type="button" onclick="aiSend(this.textContent)">Write a cold call script for a carrier</button></div>
 <div id="aiLog" class="ai-log"><div class="ai-m ai-bot">Hi! Ask me anything about dispatching.</div></div>
 <div class="ai-row"><textarea id="aiIn" placeholder="Type your question…"></textarea><button id="aiGo" type="button" class="fx-btn">Send</button></div></div></section>
 <section id="viewFuel" class="pad" style="display:none;margin-top:24px"><div class="panel" style="padding:18px;margin-bottom:16px"><h3 style="margin:0 0 10px">Diesel prices</h3><div id="fxDiesel" class="small">Loading…</div></div>
@@ -1347,7 +1298,6 @@ var bQueue = [], bActive = 0, bDone = 0, bTotal = null, bPlain = false, bTimer =
 var bNote = '', bNoteNext = '', bDrop = { units: 0, equip: 0, cargo: 0, auth: 0 }, bAuthQ = [], bAuthActive = 0, bInsQ = [], bInsActive = 0, bSel = {}, bSort = { k: '', d: 1 }, bViewN = 0;
 var FETCH_CONC = 2, AUTH_CONC = 1, AUTH_CHUNK = 100;
 
-function lx(fn, x) { try { return window[fn] ? window[fn](x) : ''; } catch (e) { return ''; } }
 function eqClass(e) { return 'eq-' + String(e || 'Unknown').split(' ')[0]; }
 function loc(x) { return [x.city, x.state].filter(Boolean).join(', ') || '—'; }
 function spark(c) {
@@ -1400,8 +1350,6 @@ function bSortVal(x, k) {
     case 'crashes': return x.crashes === '' || x.crashes == null ? '' : Number(x.crashes);
     case 'lead': return x._lead || '';
     case 'score': return bScore(x);
-    case 'grow': return x._gd || 0;
-    case 'fit': return window.fitOf ? fitOf(x) : 0;
   }
   return '';
 }
@@ -1412,8 +1360,6 @@ function bView(lm) {
     if (hide && (x._lead || (window.skipSet && skipSet[String(x.email || '').toLowerCase()]))) return false;
     if (insOn && x.ins === 'None') return false;
     if (aw && (!x.authority || x.authority.toLowerCase() !== aw)) return false;
-    if (window.LN && LN.ready && window.bReady && !bReady(x).ok) return false;
-    if (window.LN && LN.grow && !(x._gd > 0)) return false;
     return true;
   });
   var k = bSort.k, d = bSort.d;
@@ -1466,8 +1412,6 @@ function bRender2() {
   var showIns = bInsWanted();
   var showSafe = bulk.some(function (x) { return x.safety; });
   var showCr = bulk.some(function (x) { return Number(x.crashes) > 0; });
-  var showGr = bulk.some(function (x) { return x._gd; });
-  var showFit = !!(window.LN && LN.on);
   var pages = Math.max(1, Math.ceil(view.length / PAGE_SIZE));
   if (bPage > pages) bPage = pages;
   var slice = view.slice((bPage - 1) * PAGE_SIZE, bPage * PAGE_SIZE);
@@ -1476,7 +1420,6 @@ function bRender2() {
   if (showIns) cols.push(['ins', 'Insurance']);
   if (showSafe) cols.push(['safety', 'Safety']);
   if (showCr) cols.push(['crashes', 'Crashes']);
-  if (showGr) cols.push(['grow', 'Fleet Δ']); if (showFit) cols.push(['fit', 'Lane fit']);
   cols.push(['score', 'Score']); cols.push(['lead', 'Lead']);
   var k0 = bSort.k || (/mode=mc/.test(bBase) ? 'mc' : '');
   var head = '<th><input type="checkbox" id="bselpage" title="Select this page"></th>' + cols.map(function (cl) {
@@ -1488,7 +1431,7 @@ function bRender2() {
     slice.map(function (x) {
       var h2 = '<tr><td><input type="checkbox" class="rs" data-k="' + esc(x._k) + '"' + (bSel[x._k] ? ' checked' : '') + '></td>' +
         '<td class="mono">' + esc(x.mc || '—') + '</td>' +
-        '<td>' + esc(x.name) + '<button type="button" class="ib" data-doc="' + esc(x._k) + '" title="Documents">📄</button>' + lx('toolBtns', x) + (x.dba ? '<div class="small">DBA: ' + esc(x.dba) + '</div>' : '') + '</td>' +
+        '<td>' + esc(x.name) + '<button type="button" class="ib" data-doc="' + esc(x._k) + '" title="Documents">📄</button>' + (x.dba ? '<div class="small">DBA: ' + esc(x.dba) + '</div>' : '') + '</td>' +
         '<td>' + esc(x.officer || '—') + '</td>' +
         '<td>' + bPhone(x) + '</td>' +
         '<td>' + (x.email ? '<a href="mailto:' + esc(x.email) + '">' + esc(x.email) + '</a><button type="button" class="ib cp" data-copy="' + esc(x.email) + '" title="Copy email">⧉</button>' : '—') + '</td>' +
@@ -1498,8 +1441,7 @@ function bRender2() {
       if (showIns) h2 += '<td>' + (x.ins ? '<span class="au ins-' + (x.ins === 'On File' ? 'On' : x.ins) + '">' + esc(x.ins) + (x.ins === 'On File' && x.insAmt ? ' $' + esc(x.insAmt) + 'K' : '') + '</span>' : '<span class="au au-wait">…</span>') + '</td>';
       if (showSafe) h2 += '<td>' + esc(x.safety || '—') + '</td>';
       if (showCr) h2 += '<td>' + (x.crashes === '' || x.crashes == null ? '—' : esc(x.crashes)) + '</td>';
-      if (showGr) h2 += '<td>' + lx('fgTd', x) + '</td>'; if (showFit) h2 += '<td>' + lx('fitTd', x) + '</td>';
-      h2 += '<td>' + bScoreTd(x) + lx('bReadyBadge', x) + '</td>'; h2 += '<td>' + (x._lead ? '<span class="au ' + (leadCls[x._lead] || 'au-Unknown') + '">' + esc(x._lead) + '</span>' : '—') + '</td></tr>';
+      h2 += '<td>' + bScoreTd(x) + '</td>'; h2 += '<td>' + (x._lead ? '<span class="au ' + (leadCls[x._lead] || 'au-Unknown') + '">' + esc(x._lead) + '</span>' : '—') + '</td></tr>';
       return h2;
     }).join('') + '</tbody></table>' : '';
   if (pages <= 1) { $('pager').innerHTML = ''; }
@@ -1544,7 +1486,7 @@ function bGet(off, run, tries) {
 function bAddRows(d) {
   (d.rows || []).forEach(function (r) {
     var k = r.dot + '|' + r.mc;
-    if (!bSeen[k]) { bSeen[k] = 1; r._k = k; bulk.push(r); if (window.fgTrack) fgTrack(r); if (!r.authority) bAuthQ.push(r); if (bInsWanted()) { r._iq = 1; bInsQ.push(r); } }
+    if (!bSeen[k]) { bSeen[k] = 1; r._k = k; bulk.push(r); if (!r.authority) bAuthQ.push(r); if (bInsWanted()) { r._iq = 1; bInsQ.push(r); } }
   });
   bScanned += d.scanned || 0; bDone++;
   if (d.dropped) { bDrop.units += d.dropped.units; bDrop.equip += d.dropped.equip; bDrop.cargo += d.dropped.cargo; bDrop.auth += d.dropped.auth || 0; }
@@ -1681,8 +1623,8 @@ $('bsave').onclick = function () {
   setLeads(l); renderLeads(); bSel = {}; bRender(); alert(n + ' new leads saved.');
 };
 $('bcsv').onclick = function () {
-  csvOut([['MC', 'USDOT', 'Company', 'DBA', 'Officer', 'Phone', 'Cell', 'Email', 'Location', 'Equipment', 'Authority', 'Insurance', 'Safety rating', 'Crashes', 'Power units', 'Drivers', 'Straight trucks', 'Tractors', 'Trailers', 'Cargo', 'Added', 'Contract ready', 'Fleet change']].concat(
-    bTargets().map(function (x) { return [x.mc, x.dot, x.name, x.dba, x.officer, x.phone, x.cellPhone, x.email, [x.city, x.state].filter(Boolean).join(', '), x.equipment, x.authority, x.ins ? x.ins + (x.insAmt ? ' $' + x.insAmt + 'K' : '') : '', x.safety, x.crashes, x.powerUnits, x.drivers, x.straightTrucks, x.tractors, x.trailers, x.cargo.join('; '), x.addDate, (window.bReady ? (bReady(x).ok ? 'Yes' : 'No') : ''), x._gd || 0]; })), 'bulk-carriers.csv');
+  csvOut([['MC', 'USDOT', 'Company', 'DBA', 'Officer', 'Phone', 'Cell', 'Email', 'Location', 'Equipment', 'Authority', 'Insurance', 'Safety rating', 'Crashes', 'Power units', 'Drivers', 'Straight trucks', 'Tractors', 'Trailers', 'Cargo', 'Added']].concat(
+    bTargets().map(function (x) { return [x.mc, x.dot, x.name, x.dba, x.officer, x.phone, x.cellPhone, x.email, [x.city, x.state].filter(Boolean).join(', '), x.equipment, x.authority, x.ins ? x.ins + (x.insAmt ? ' $' + x.insAmt + 'K' : '') : '', x.safety, x.crashes, x.powerUnits, x.drivers, x.straightTrucks, x.tractors, x.trailers, x.cargo.join('; '), x.addDate]; })), 'bulk-carriers.csv');
 };
 $('bselall').onclick = function () { bView(bLeadMap()).forEach(function (x) { bSel[x._k] = 1; }); bRender(); };
 $('bselnone').onclick = function () { bSel = {}; bRender(); };
@@ -1940,15 +1882,15 @@ function dList() {
 }
 function dUp(k, inp) {
   var f = inp.files[0]; if (!f) return;
-  if (!sb || !session) { alert('Upload ke liye login zaroori hai.'); return; }
+  if (!sb || !session) { alert('Please log in to upload.'); return; }
   var p = session.user.id + '/' + dCur.dot + '/' + k + '-' + f.name.replace(/[^\w.\-]/g, '_');
   sb.storage.from('carrier-docs').upload(p, f, { upsert: true }).then(function (r) {
-    if (r.error) { alert('Upload fail: ' + r.error.message + '. Supabase mein "carrier-docs" bucket banayein.'); return; }
+    if (r.error) { alert('Upload fail: ' + r.error.message + '. Create the "carrier-docs" bucket in Supabase.'); return; }
     dSet(k, 'f', f.name); dSet(k, 's', 'Received'); dList();
   });
 }
 function dPrint(t, body) {
-  var w = window.open('', '_blank'); if (!w) { alert('Popup allow karein.'); return; }
+  var w = window.open('', '_blank'); if (!w) { alert('Please allow pop-ups.'); return; }
   w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(t) + '</title><style>body{font:14px/1.5 Arial,sans-serif;max-width:760px;margin:30px auto;padding:0 20px;color:#111}h1{font-size:22px;border-bottom:2px solid #0a1830;padding-bottom:6px}h2{font-size:15px;margin:16px 0 4px}table{width:100%;border-collapse:collapse}td{border:1px solid #bbb;padding:7px 9px;vertical-align:top}td:first-child{width:38%;background:#f3f5f9;font-weight:700}.sig{margin-top:40px;display:flex;gap:40px}.sig div{flex:1;border-top:1px solid #000;padding-top:4px}.n{font-size:12px;color:#555}</style></head><body>' + body + '</body></html>');
   w.document.close(); setTimeout(function () { w.print(); }, 500);
 }
@@ -2038,7 +1980,7 @@ function pfSave(show) {
   try { localStorage.setItem('prof_' + userKey(), JSON.stringify(a)); if (show) $('pmsg').textContent = '✔ Saved. Next time yehi details auto-fill hongi.'; } catch (e) { if (show) $('pmsg').textContent = 'Save failed (browser storage).'; }
 }
 function pfReset() {
-  var a = pfSt(); delete a[dCur.dot]; try { localStorage.setItem('prof_' + userKey(), JSON.stringify(a)); } catch (e) {} pfOpen(); $('pmsg').textContent = 'Reset ho gaya.';
+  var a = pfSt(); delete a[dCur.dot]; try { localStorage.setItem('prof_' + userKey(), JSON.stringify(a)); } catch (e) {} pfOpen(); $('pmsg').textContent = 'Reset done.';
 }
 function pfPrint() {
   pfSave(0); var o = pfRead(), acc = o.acc.concat(o.accx ? [o.accx] : []).join(', ');
@@ -2047,7 +1989,7 @@ function pfPrint() {
   var left = [['Company', o.name], ['DBA', o.dba], ['MC / USDOT', o.mc + ' / ' + o.dot], ['Officer', o.officer], ['Phone', o.phone], ['Email', o.email], ['Address', o.addr], ['Authority', o.auth]];
   var right = [['Power units', o.units], ['Drivers', o.drivers], ['Insurance', o.ins], ['Safety rating', o.safety], ['Crashes', o.crashes], ['In census since', o.added], ['Equipment', o.equip], ['', '']];
   var truck = [['Truck', o.truck], ['Length', o.len], ['Weight capacity', o.wt], ['Door height', o.door], ['Accessories', acc]];
-  var w = window.open('', '_blank'); if (!w) { alert('Popup allow karein.'); return; }
+  var w = window.open('', '_blank'); if (!w) { alert('Please allow pop-ups.'); return; }
   w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Carrier profile</title><style>@page{margin:12mm}body{font:12px/1.35 Arial,sans-serif;max-width:720px;margin:14px auto;padding:0 14px;color:#111}.h{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0a1830;padding-bottom:5px}h1{font-size:17px;margin:0}.co{font-weight:800;color:#0a1830;font-size:13px}.sp{margin:6px 0;padding:5px 8px;background:#eef2f8;border-radius:5px;font-weight:700;display:flex;justify-content:space-between}h2{font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin:9px 0 3px;color:#0f2a57}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}table{width:100%;border-collapse:collapse}td{border:1px solid #bbb;padding:3px 6px;vertical-align:top}td:first-child{width:38%;background:#f3f5f9;font-weight:700}.n{color:#666;font-size:10px;margin:3px 0}</style></head><body>' +
     '<div class="h"><h1>Carrier Profile · ' + esc(o.name) + '</h1><div class="co">M&amp;H Dispatch</div></div>' +
     '<div class="n">Generated ' + dToday() + ' from public FMCSA data.</div>' +
@@ -2244,11 +2186,11 @@ function tWaMsg(m) {
   var n = String(m.name || '').trim().split(/\s+/)[0] || 'sir';
   var used = parseInt(m.free_fetches, 10) || 0;
   var body = m.plan === 'paid'
-    ? 'Aap ka Paid plan expire ho gaya hai. Renew kar lein to carrier search, emails, documents aur insurance check dobara chalu ho jayenge.'
+    ? 'Your Paid plan has expired. Renew it to restore carrier search, emails, documents and insurance checks.'
     : used >= FREE_FETCHES
-      ? 'Aap ki ' + FREE_FETCHES + ' free searches khatam ho gayi hain. Paid plan se aap poori carrier list fetch kar sakte hain, aur emails, documents aur insurance check bhi milta hai.'
-      : 'CarrierDesk par account banane ka shukriya! Paid plan mein aap ko poori carrier list, emails, documents aur insurance check milta hai.';
-  return 'Assalamualaikum ' + n + '! Main CarrierDesk team se bol raha hoon. ' + body + (PLAN.price ? ' Plan ki price: ' + PLAN.price + '.' : '') + ' Plan activate karwane ke liye is message ka reply kar dein.';
+      ? 'You have used all ' + FREE_FETCHES + ' free searches. The Paid plan gives you the full carrier list, plus emails, documents and insurance checks.'
+      : 'Thank you for creating a CarrierDesk account! The Paid plan gives you the full carrier list, emails, documents and insurance checks.';
+  return 'Hello ' + n + '! This is the CarrierDesk team. ' + body + (PLAN.price ? ' Plan price: ' + PLAN.price + '.' : '') + ' Reply to this message to activate your plan.';
 }
 function tWa(m) {
   var d = String(m.phone || '').replace(/\D/g, '');
@@ -3208,6 +3150,107 @@ $('mlReset').onclick = function () {
   setLeads(l); try { localStorage.removeItem(emKey()); } catch (e) {}
   renderLeads(); planBar(); alert(em.length + ' lead(s) reset. You can send emails again from the start.');
 };
+</script>
+<style>
+#fp{position:fixed;inset:0;z-index:999;background:#eef2f9;color:#14213d;overflow:auto;display:none;padding:12px}
+#fp .w{max-width:960px;margin:auto}#fp .b{background:#fff;border:1px solid #e1e7f2;border-radius:16px;padding:14px;margin:12px 0;overflow-x:auto;box-shadow:0 4px 14px rgba(20,33,61,.07)}
+#fp h2{margin:0 0 6px;font-size:22px}#fp h3{margin:0 0 10px;font-size:16px;border-left:4px solid #2563eb;padding-left:8px}
+#fp .hero{background:linear-gradient(135deg,#14213d,#2563eb);color:#fff;border:0;padding:20px}
+#fp .chip{display:inline-block;background:rgba(255,255,255,.18);border-radius:20px;padding:4px 12px;margin:8px 6px 0 0;font-size:13px}
+#fp .act a{display:inline-block;background:#fff;color:#14213d;border-radius:10px;padding:9px 14px;margin:12px 8px 0 0;text-decoration:none;font-weight:700}
+#fp .ok{background:#e9f9ef;border-color:#9fdcb5}#fp .warn{background:#fff6e5;border-color:#f5c96b}
+#fp .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}#fp .g .b{margin:0;box-shadow:none;background:#f8faff;overflow-wrap:anywhere}
+#fp small{color:#64748b;display:block;text-transform:uppercase;font-size:11px}#fp table{width:100%;border-collapse:collapse}
+#fp td,#fp th{text-align:left;padding:8px 14px 8px 0;vertical-align:top;border-bottom:1px solid #eef1f7}
+</style>
+<div id="fp"></div>
+<script>
+(function () {
+  var seen = {}, base = card, box = document.getElementById('fp');
+  card = function (c, i) {
+    seen[c.dot] = c;
+    return base(c, i) + '<div><button type="button" class="go" data-prof="' + esc(c.dot) + '">📄 Full Profile</button></div>';
+  };
+  // Turns FMCSA rows into a readable table
+  function table(list) {
+    if (!list) return 'Data could not be loaded';
+    if (!list.length) return 'No records found';
+    var keys = Object.keys(list[0]).filter(function (k) { return k.charAt(0) !== ':' && !/dot|docket/i.test(k); });
+    return '<table><tr>' + keys.map(function (k) { return '<th><small>' + esc(k.replace(/_/g, ' ')) + '</small></th>'; }).join('') + '</tr>' +
+      list.map(function (r) { return '<tr>' + keys.map(function (k) {
+        return '<td>' + esc(String(r[k] || '—').replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')) + '</td>';
+      }).join('') + '</tr>'; }).join('') + '</table>';
+  }
+  function tile(label, v) { return '<div class="b"><small>' + label + '</small><b>' + esc(String(v === 0 ? 0 : v || '—')) + '</b></div>'; }
+  function sec(title, html) { return '<div class="b"><h3>' + title + '</h3>' + html + '</div>'; }
+
+  function crashHtml(cr) {
+    if (!cr) return 'Data could not be loaded';
+    if (!cr.list.length) return 'No crashes found in the FMCSA Crash File';
+    return '<table><tr><th><small>Date</small></th><th><small>State</small></th><th><small>City</small></th><th><small>Fatalities</small></th><th><small>Injuries</small></th><th><small>Tow-away</small></th></tr>' +
+      cr.list.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(x.state) + '</td><td>' + esc(x.city) + '</td><td>' + (x.fatalities ? '<b style="color:#b91c1c">' + x.fatalities + '</b>' : 0) + '</td><td>' + x.injuries + '</td><td>' + (x.tow ? 'Yes' : '—') + '</td></tr>'; }).join('') + '</table>' +
+      '<p class="small" style="margin:8px 0 0">Showing the newest ' + cr.list.length + ' of ' + cr.stats.total + ' crash record(s).</p>';
+  }
+  function relHtml(rel) {
+    if (rel === null || rel === undefined) return 'Data could not be loaded';
+    if (!rel.length) return 'None found';
+    var why = { strong: 'ph', weak: 'of', city: 'ct' };
+    return '<table><tr><th><small>Carrier</small></th><th><small>DOT / MC</small></th><th><small>City</small></th><th><small>Trucks</small></th><th><small>Authority</small></th><th><small>Why linked</small></th></tr>' +
+      rel.map(function (r) {
+        var au = r.auth ? '<span class="au au-' + (r.auth === 'Inactive' ? 'Unknown' : r.auth === 'Active' ? 'Active' : 'Pending') + '">' + esc(r.auth) + '</span>' : '—';
+        return '<tr><td>' + esc(r.name) + '</td><td>' + esc(r.dot) + (r.mc ? '<br>' + esc(r.mc) : '') + '</td><td>' + esc(r.city) + ', ' + esc(r.state) + '</td><td>' + (r.units || 0) + '</td><td>' + au + '</td><td>' +
+          (r.strength === 'strong' ? '<b>' : '') + esc(r.reasons.join(' + ')) + (r.strength === 'strong' ? '</b>' : '') + '</td></tr>';
+      }).join('') + '</table><p class="small" style="margin:8px 0 0">Same phone or email on a carrier whose authority is Inactive is the usual sign of a chameleon (re-registered) carrier.</p>';
+  }
+
+  function show(c, d) {
+    var h = d.history || [];
+    var has = function (re) { return h.some(function (r) { return re.test(r.op_auth_status + ' ' + r.reason); }); };
+    var flags = [];
+    if (!c.authorized) flags.push('Authority is not active/verified');
+    if (has(/reinstat/i)) flags.push('Authority was reinstated');
+    if (has(/revok|suspen/i)) flags.push('History shows a suspension or revocation');
+    if (!(c.insurance.bipdOnFile > 0)) flags.push('No BI&PD insurance record found');
+    if (d.history === null) flags.push('Authority history could not be checked');
+    (d.signals || []).forEach(function (x) { flags.push((x.level === 'bad' ? '🔴 ' : '🟠 ') + x.text); });
+    var S = d.stats || {}, CR = (d.crashes && d.crashes.stats) || null;
+    var mc = (c.mc || []).join(', ');
+    box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button>' +
+      '<div class="b hero"><h2>' + esc(c.name) + '</h2>' + esc(c.address) + '<br><span class="chip">DOT ' + esc(c.dot) + '</span>' + (mc ? '<span class="chip">' + esc(mc) + '</span>' : '') + '<span class="chip">' + (c.authorized ? '✅ Authorized' : '⚠️ Not verified') + '</span><div class="act">' +
+      (c.phone ? '<a href="tel:' + esc(String(c.phone).replace(/[^\d+]/g, '')) + '">📞 Call</a>' : '') + (c.email ? '<a href="mailto:' + esc(c.email) + '">✉ Email</a>' : '') + '</div></div>' +
+      '<div class="b ' + (flags.length ? 'warn' : 'ok') + '"><b>' + (flags.length ? '⚠️ Review recommended' : '✅ No warnings found') + '</b><br>' + flags.map(esc).join('<br>') + '</div>' +
+      '<div class="g">' + tile('Power units', c.powerUnits) + tile('Drivers', c.drivers) + tile('Inspections', c.vehicleInsp) +
+      tile('Vehicle OOS %', c.vehicleOosRate) + tile('Insurance', c.insurance.bipdOnFile ? '$' + (c.insurance.bipdOnFile * 1000).toLocaleString() : '') +
+      tile('Authority', c.common) + tile('Safety rating', c.safetyRating || 'Not rated') +
+      tile('Authority age', S.authorityMonths != null ? (S.authorityMonths < 24 ? S.authorityMonths + ' months' : (S.authorityMonths / 12).toFixed(1) + ' years') : '') +
+      tile('Crashes (2 yrs)', CR ? CR.last24 : '') + tile('Fatalities (2 yrs)', CR ? CR.fatal : '') + tile('Insurance cancels (2 yrs)', S.cancels24 != null ? S.cancels24 : '') + '</div>' +
+      sec('Company information', '<div class="g">' + tile('Operation', c.operationClass || c.operation) + tile('MCS-150 filed', c.mcs150Date) +
+        tile('Registered', c.censusAddDate) + tile('Mileage', c.mileage) + tile('Officer', c.officer1) + tile('Phone', c.phone) +
+        tile('Email', c.email) + tile('Cargo', (c.cargo || []).join(', ')) + '</div>') +
+      sec('All registration details', d.census ? '<div class="g">' + Object.keys(d.census).filter(function (k) { return k.charAt(0) !== ':' && typeof d.census[k] !== 'object' && d.census[k] !== ''; }).map(function (k) { return tile(esc(k.replace(/_/g, ' ')), d.census[k]); }).join('') + '</div>' : 'Data could not be loaded') +
+      sec('Authority history', table(d.history)) + sec('Active insurance', table(d.insurance)) +
+      sec('Insurance history', table(d.insHistory)) + sec('BOC-3 process agent', table(d.boc3)) +
+      sec('Crashes (FMCSA Crash File)', crashHtml(d.crashes)) +
+      sec('Linked carriers (same phone / email / officer / city)', relHtml(d.related)) +
+      (d.errors.length ? '<div class="b"><small>' + esc(d.errors.join(' | ')) + '</small></div>' : '') + '</div>';
+  }
+
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-close]')) { box.style.display = 'none'; return; }
+    var btn = e.target.closest('[data-prof]');
+    if (!btn) return;
+    var c = seen[btn.getAttribute('data-prof')];
+    if (!c) return;
+    var p = String(c.address || '').split(',').map(function (x) { return x.trim(); });
+    box.style.display = 'block';
+    box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button><p>Loading profile…</p></div>';
+    apiFetch('/api/profile?dot=' + encodeURIComponent(c.dot) + '&mc=' + encodeURIComponent(String((c.mc || [])[0] || '').replace(/\D/g, '')) + '&city=' + encodeURIComponent(p[p.length - 3] || '') + '&state=' + encodeURIComponent(p[p.length - 2] || '') +
+      '&phone=' + encodeURIComponent(c.phone || '') + '&cell=' + encodeURIComponent(c.cellPhone || '') + '&email=' + encodeURIComponent(c.email || '') + '&officer=' + encodeURIComponent(c.officer1 || c.officer || ''))
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d.error) throw new Error(d.error); show(c, d); })
+      .catch(function (err) { box.innerHTML = '<div class="w"><button type="button" data-close>← Back</button><p>' + esc(err.message) + '</p></div>'; });
+  });
+})();
 </script>
 </body>
 </html>
