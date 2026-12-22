@@ -1026,7 +1026,7 @@ html.dark .mt-bar{background:#0b1426;border-color:#243049}
 <div class="cdrow"><input id="mtO" placeholder="Pickup: City, ST or ZIP (e.g. Houston, TX)" style="flex:2;min-width:220px"><input id="mtD" placeholder="Delivery: City, ST (e.g. Plant City, FL)" style="flex:2;min-width:220px"><input id="mtDate" type="date" title="Pickup date" style="max-width:170px"></div>
 <div class="cdrow"><input id="mtWt" inputmode="numeric" placeholder="Weight (lbs)" style="max-width:150px"><input id="mtRate" inputmode="decimal" placeholder="Rate offer ($)" style="max-width:150px"><input id="mtCom" placeholder="Commodity (e.g. pallets, steel, produce)" style="flex:1;min-width:200px"><input id="mtMi" inputmode="numeric" placeholder="Loaded miles (optional)" style="max-width:170px"></div>
 <div class="cdrow"><div class="chips" id="mtEq"></div></div>
-<div class="cdrow"><input id="mtCgIn" list="mtCgDl" placeholder="Cargo (optional): type and pick" autocomplete="off" style="flex:1;min-width:220px"><datalist id="mtCgDl"></datalist><input id="mtMin" type="number" min="0" placeholder="Min trucks" style="max-width:120px"><input id="mtMax" type="number" min="0" placeholder="Max trucks" style="max-width:120px"><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="mtSmall" style="width:16px;height:16px;padding:0"> Small fleets only (up to 20 trucks)</label><button type="button" class="go" id="mtGo">Find carriers</button></div>
+<div class="cdrow"><input id="mtCgIn" list="mtCgDl" placeholder="Cargo (optional): type and pick" autocomplete="off" style="flex:1;min-width:220px"><datalist id="mtCgDl"></datalist><select id="mtDh" title="Maximum deadhead miles" style="max-width:190px"><option value="">Deadhead: any</option><option value="25">Deadhead: 25 mi</option><option value="50">Deadhead: 50 mi</option><option value="100">Deadhead: 100 mi</option><option value="150">Deadhead: 150 mi</option><option value="200">Deadhead: 200 mi</option><option value="250">Deadhead: 250 mi</option><option value="300">Deadhead: 300 mi</option><option value="500">Deadhead: 500 mi</option></select><input id="mtMin" type="number" min="0" placeholder="Min trucks" style="max-width:120px"><input id="mtMax" type="number" min="0" placeholder="Max trucks" style="max-width:120px"><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="mtSmall" style="width:16px;height:16px;padding:0"> Small fleets only (up to 20 trucks)</label><button type="button" class="go" id="mtGo">Find carriers</button></div>
 <div id="mtCg" class="cdrow" style="margin-top:0"></div>
 <div class="small" id="mtMsg" style="margin:6px 0"></div>
 <div id="mtAv"></div><div id="mtRes"></div><div id="mtMore" style="text-align:center;margin:10px 0"></div>
@@ -3746,9 +3746,9 @@ function mtPhone(x) { return String(x || '').replace(/\D/g, ''); }
 function mtEqText() { return Array.prototype.map.call($('mtEq').querySelectorAll('input:checked'), function (i) { return i.value; }).join(' / '); }
 function mtLoadText(who) {
   var d = $('mtDate').value, wt = String($('mtWt').value).replace(/\D/g, ''), rate = String($('mtRate').value).replace(/[^\d.]/g, ''), L = [];
-  L.push('Hi' + (who ? ' ' + who : '') + ', this is Jax from M&H Dispatch Solutions. I have a load available:');
+  L.push('Hi' + (who ? ' ' + who : '') + ', I have a load available:');
   L.push('');
-  L.push('🚛 LOAD AVAILABLE');
+  L.push('LOAD AVAILABLE');
   L.push('Pickup: ' + ($('mtO').value.trim() || '—') + (d ? ' (' + d + ')' : ''));
   L.push('Delivery: ' + ($('mtD').value.trim() || '—'));
   if ($('mtMi').value.trim()) L.push('Miles: ' + $('mtMi').value.trim());
@@ -3761,20 +3761,21 @@ function mtLoadText(who) {
   return L.join('\n');
 }
 function mtCopy(text, btn) {
-  var done = function () { if (btn) { var o = btn.innerHTML; btn.innerHTML = '✔ Copied'; setTimeout(function () { btn.innerHTML = o; }, 1500); } };
+  var done = function () { if (btn) { var o = btn.innerHTML; btn.innerHTML = 'Copied'; setTimeout(function () { btn.innerHTML = o; }, 1500); } };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy this message:', text); });
   else window.prompt('Copy this message:', text);
 }
 function mtBar() {
   var t = mtLoadText('');
   $('mtBar').style.display = mtRows.length || mtNext ? '' : 'none';
-  $('mtBar').innerHTML = '<div class="mb-t"><b>📝 Load message</b><span class="small">ready to send. Tap Copy, then paste it to the carrier on WhatsApp / SMS / email</span></div>' +
-    '<textarea id="mtTxt" rows="7">' + esc(t) + '</textarea><div class="mb-b"><button type="button" class="go" id="mtCopy">📋 Copy load message</button><button type="button" id="mtRefresh">↻ Rebuild from form</button></div>';
+  $('mtBar').innerHTML = '<div class="mb-t"><b>Load message</b><span class="small">ready to send. Tap Copy, then paste it to the carrier on WhatsApp / SMS / email</span></div>' +
+    '<textarea id="mtTxt" rows="7">' + esc(t) + '</textarea><div class="mb-b"><button type="button" class="go" id="mtCopy">Copy load message</button><button type="button" id="mtRefresh">Rebuild from form</button></div>';
   $('mtTxt').oninput = function () { this.dataset.edited = '1'; };
   $('mtCopy').onclick = function () { mtCopy($('mtTxt').value, this); };
   $('mtRefresh').onclick = function () { delete $('mtTxt').dataset.edited; $('mtTxt').value = mtLoadText(''); };
 }
 $('mtGo').onclick = function () { mtRun(true); };
+$('mtDh').onchange = function () { if (mtState && $('mtO').value.trim()) mtRun(true); };
 function mtRun(fresh) {
   if (mtBusy) return;
   var o = $('mtO').value.trim();
@@ -3786,6 +3787,7 @@ function mtRun(fresh) {
   var mx = $('mtMax').value || ($('mtSmall').checked ? '20' : '');
   var url = '/api/bulk?mode=lane&origin=' + encodeURIComponent(o) + '&dest=' + encodeURIComponent($('mtD').value.trim()) + '&equip=' + encodeURIComponent(eq) +
     '&cargo=' + encodeURIComponent(Object.keys(mtCg).join('|')) + '&min=' + encodeURIComponent($('mtMin').value) + '&max=' + encodeURIComponent(mx) + '&av=' + encodeURIComponent(wh.join('|')) +
+    '&dh=' + $('mtDh').value +
     (mtNext ? '&page=' + mtNext.page + '&off=' + mtNext.off : '');
   mtBusy = true; $('mtGo').disabled = true; $('mtMsg').className = 'small'; $('mtMsg').textContent = fresh ? 'Finding active carriers near ' + o + '…' : 'Loading more carriers…';
   apiFetch(url).then(function (r) { return r.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { d = { error: 'Server timed out. Try again.' }; } return { r: r, d: d }; }); })
@@ -3799,24 +3801,24 @@ function mtRender(d, av, fresh) {
   mtRows.sort(function (a, b) { return (a.miles == null ? 99999 : a.miles) - (b.miles == null ? 99999 : b.miles); });
   mtNext = d.next || null; mtState = d.state || '';
   $('mtMsg').className = 'small';
-  $('mtMsg').textContent = mtRows.length + ' active carrier(s) in ' + mtState + ' near ' + (d.origin ? d.origin.label : '') + (d.dest ? ' → ' + d.dest : '') + ' · sorted by deadhead (nearest first)' + (d.free ? ' · Free plan shows only 5. Upgrade to see all.' : '') + ((d.warnings || []).length ? ' · ' + d.warnings.join(' ') : '');
+  $('mtMsg').textContent = mtRows.length + ' active carrier(s) in ' + mtState + ' near ' + (d.origin ? d.origin.label : '') + (d.dest ? ' → ' + d.dest : '') + ($('mtDh').value ? ' · within ' + $('mtDh').value + ' mi' : '') + ' · sorted by deadhead (nearest first)' + (d.free ? ' · Free plan shows only 5. Upgrade to see all.' : '') + ((d.warnings || []).length ? ' · ' + d.warnings.join(' ') : '');
   var hits = [];
-  av.forEach(function (x) { var mi = d.avail ? d.avail[x.avail.where.replace(/\|/g, ' ')] : null; if (mi == null || mi > 250) return; if ($('mtDate').value && x.avail.date && x.avail.date > $('mtDate').value) return; hits.push({ x: x, mi: mi }); });
+  av.forEach(function (x) { var mi = d.avail ? d.avail[x.avail.where.replace(/\|/g, ' ')] : null; if (mi == null || mi > (+$('mtDh').value || 250)) return; if ($('mtDate').value && x.avail.date && x.avail.date > $('mtDate').value) return; hits.push({ x: x, mi: mi }); });
   hits.sort(function (a, b) { return a.mi - b.mi; });
-  if (fresh) $('mtAv').innerHTML = hits.length ? '<div class="mt-h">🚚 Your available trucks near the pickup (' + hits.length + ')</div>' + hits.map(function (h) {
+  if (fresh) $('mtAv').innerHTML = hits.length ? '<div class="mt-h">Your available trucks near the pickup (' + hits.length + ')</div>' + hits.map(function (h) {
     var x = h.x, a = x.avail, ph = mtPhone(x.phone), wa = ph.length === 10 ? '1' + ph : ph;
     return '<div class="mt-card"><span class="mt-sc">' + h.mi + '<small style="font-size:10px;margin-left:2px">mi</small></span><div style="flex:1"><h4>' + esc(x.name) + '</h4><div class="small">' + esc(a.where) + ' · free ' + esc(a.date || '—') + (a.eq ? ' · ' + esc(a.eq) : '') + (a.note ? ' · ' + esc(a.note) : '') + '</div><div class="acts">' +
-      (ph ? '<a href="tel:' + ph + '">📞 Call</a><a target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(mtLoadText(x.name)) + '">💬 Send load</a>' : '') + '<button type="button" onclick="mtCopy(mtLoadText(\'' + esc(String(x.name).replace(/'/g, '')) + '\'), this)">📋 Copy message</button></div></div></div>';
+      (ph ? '<a href="tel:' + ph + '">Call</a><a target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(mtLoadText('')) + '">Send load</a>' : '') + '<button type="button" onclick="mtCopy(mtLoadText(\'\'), this)">Copy message</button></div></div></div>';
   }).join('') : '';
-  $('mtRes').innerHTML = '<div class="mt-h">🔎 Active carriers in ' + esc(mtState) + ' · nearest first (' + mtRows.length + (mtNext ? '+' : '') + ')</div>' + (mtRows.length ? mtRows.map(function (c, i) {
+  $('mtRes').innerHTML = '<div class="mt-h">Active carriers in ' + esc(mtState) + ' · nearest first (' + mtRows.length + (mtNext ? '+' : '') + ')</div>' + (mtRows.length ? mtRows.map(function (c, i) {
     var ph = mtPhone(c.phone || c.cellPhone), wa = ph.length === 10 ? '1' + ph : ph, cl = c.miles == null ? ' l' : c.miles <= 50 ? '' : c.miles <= 150 ? ' m' : ' l';
     var nm = String(c.officer || '').split(' ')[0];
-    return '<div class="mt-card"><span class="mt-sc' + cl + '" title="Deadhead: distance from the pickup">' + (c.miles == null ? '?' : c.miles) + '<small style="font-size:10px;margin-left:2px">mi</small></span><div style="flex:1"><h4><a href="#" class="cdopen" data-dot="' + esc(c.dot) + '">' + esc(c.name) + '</a> <span class="small">' + esc(c.mc) + ' · DOT ' + esc(c.dot) + '</span></h4>' +
-      '<div class="small">📍 ' + esc(loc(c)) + ' · ' + c.powerUnits + ' trucks · ' + esc(c.equipment) + ' · <b style="color:#15803d">Authority Active</b></div>' + ((c.reasons || []).length ? '<div class="why">' + c.reasons.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '</div>' : '') + '<div class="acts">' +
-      (ph ? '<a href="tel:' + ph + '">📞 Call</a><a target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(mtLoadText(nm ? nm.charAt(0) + nm.slice(1).toLowerCase() : '')) + '">💬 WhatsApp load</a>' : '') +
-      (c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Load: ' + $('mtO').value + ' to ' + $('mtD').value) + '&body=' + encodeURIComponent(mtLoadText(nm ? nm.charAt(0) + nm.slice(1).toLowerCase() : '')) + '">✉ Email</a>' : '') +
-      '<button type="button" onclick="mtCopyFor(' + i + ', this)">📋 Copy message</button><button type="button" onclick="mtSave(' + i + ')">⭐ Save lead</button><button type="button" onclick="mtScript(' + i + ')">✨ AI call script</button></div></div></div>';
-  }).join('') : '<div class="small">No active carriers found in this state with these filters. Remove some filters (equipment, cargo, trucks).</div>');
+    return '<div class="mt-card"><span class="mt-sc' + cl + '" title="Deadhead: distance from the pickup">' + (c.miles == null ? '?' : c.miles) + '<small style="font-size:10px;margin-left:2px">mi</small></span><div style="flex:1"><h4><a href="#" class="cdopen" data-dot="' + esc(c.dot) + '">' + esc(c.name) + '</a> <span class="small">' + esc(c.mc) + ' · DOT ' + esc(c.dot) + '</span>' + [c.phone, c.cellPhone].filter(function (p, k, all) { return p && all.indexOf(p) === k; }).map(function (p) { return ' <span style="white-space:nowrap;margin-left:8px;user-select:all">' + esc(p) + '</span> <button type="button" data-p="' + esc(p) + '" onclick="mtCopy(this.getAttribute(\'data-p\'), this)" style="font-size:12px;padding:2px 9px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#111827;cursor:pointer">Copy</button>'; }).join('') + '</h4>' +
+      '<div class="small">' + esc(loc(c)) + ' · ' + c.powerUnits + ' trucks · ' + esc(c.equipment) + ' · <b style="color:#15803d">Authority Active</b></div>' + ((c.reasons || []).length ? '<div class="why">' + c.reasons.map(function (w) { return '<span>' + esc(w) + '</span>'; }).join('') + '</div>' : '') + '<div class="acts">' +
+      (ph ? '<a href="tel:' + ph + '">Call</a><a target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(mtLoadText(nm ? nm.charAt(0) + nm.slice(1).toLowerCase() : '')) + '">WhatsApp load</a>' : '') +
+      (c.email ? '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Load: ' + $('mtO').value + ' to ' + $('mtD').value) + '&body=' + encodeURIComponent(mtLoadText(nm ? nm.charAt(0) + nm.slice(1).toLowerCase() : '')) + '">Email</a>' : '') +
+      '<button type="button" onclick="mtCopyFor(' + i + ', this)">Copy message</button><button type="button" onclick="mtSave(' + i + ')">Save lead</button><button type="button" onclick="mtScript(' + i + ')">AI call script</button></div></div></div>';
+  }).join('') : '<div class="small">No active carriers found with these filters. Increase deadhead or remove some filters (equipment, cargo, trucks).</div>');
   $('mtMore').innerHTML = mtNext ? '<button type="button" class="go" id="mtMoreB">Load more carriers (farther away)</button>' : (mtRows.length ? '<span class="small">That is every active carrier found in ' + esc(mtState) + '.</span>' : '');
   if ($('mtMoreB')) $('mtMoreB').onclick = function () { mtRun(false); };
   mtBar();
