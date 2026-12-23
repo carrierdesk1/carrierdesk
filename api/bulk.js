@@ -990,9 +990,19 @@ function vehicleKind(r) {
   if (cls >= 3) return 'box';
   return '';   // small chassis-cab / cutaway or unknown: do not guess
 }
+// trailer type from the VIN, '' when the manufacturer did not put it in the VIN
+function trailerKind(r) {
+  if (!/trailer/i.test((r.BodyClass || '') + ' ' + (r.VehicleType || ''))) return '';
+  const t = String(r.TrailerBodyType || '').trim();
+  if (!t || /not applicable|other|unknown/i.test(t)) return '';
+  if (/reefer|refrig/i.test(t)) return 'Reefer';
+  if (/flat|platform|drop|low ?(boy|bed)|step ?deck/i.test(t)) return 'Flatbed / Step deck';
+  if (/van|enclosed|box/i.test(t)) return 'Dry van';
+  return t;   // tank, dump, car hauler, livestock...
+}
 async function truckCheck(dots) {
   const out = {};
-  dots.forEach((d) => { out[d] = { v: 'unknown', info: '' }; });
+  dots.forEach((d) => { out[d] = { v: 'unknown', info: '', trailers: [] }; });
   const quoted = (l) => l.map((x) => "'" + x + "'").join(',');
   const insp = await cached(INSP + '?' + qsOf({ $select: 'dot_number,inspection_id,insp_date', $where: 'dot_number in (' + quoted(dots) + ')', $order: 'insp_date DESC', $limit: 5000 }), 9000, 2, 'Inspection');
   const owner = {}, count = {};
@@ -1014,15 +1024,16 @@ async function truckCheck(dots) {
     const r = await fetch(VPIC, { method: 'POST', body: new URLSearchParams({ format: 'json', data: vins.slice(i, i + 50).join(';') }), signal: AbortSignal.timeout(9000) });
     if (!r.ok) throw new Error('VIN decoder status ' + r.status);
     ((await r.json()).Results || []).forEach((x) => {
-      const kind = vehicleKind(x), vin = String(x.VIN || '').toUpperCase();
+      const kind = vehicleKind(x), vin = String(x.VIN || '').toUpperCase(), tr = trailerKind(x);
+      if (tr && vinDots[vin]) Object.keys(vinDots[vin]).forEach((d) => { if (out[d].trailers.indexOf(tr) === -1) out[d].trailers.push(tr); });
       if (!kind || !vinDots[vin]) return;
       Object.keys(vinDots[vin]).forEach((d) => { (found[d] = found[d] || []).push({ kind: kind, info: [x.ModelYear, x.Make, x.Model].filter(Boolean).join(' ') }); });
     });
   }
   Object.keys(found).forEach((d) => {
     const list = found[d], box = list.find((x) => x.kind === 'box'), van = list.find((x) => x.kind === 'van');
-    if (box) out[d] = { v: 'box', info: box.info };
-    else if (van && !list.some((x) => x.kind === 'tractor')) out[d] = { v: 'van', info: van.info };
+    if (box) Object.assign(out[d], { v: 'box', info: box.info });
+    else if (van && !list.some((x) => x.kind === 'tractor')) Object.assign(out[d], { v: 'van', info: van.info });
   });
   return out;
 }
