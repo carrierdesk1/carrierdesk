@@ -1026,7 +1026,7 @@ html.dark .mt-bar{background:#0b1426;border-color:#243049}
 <div class="cdrow"><input id="mtO" placeholder="Pickup: City, ST or ZIP (e.g. Houston, TX)" style="flex:2;min-width:220px"><input id="mtD" placeholder="Delivery: City, ST (e.g. Plant City, FL)" style="flex:2;min-width:220px"><input id="mtDate" type="date" title="Pickup date" style="max-width:170px"></div>
 <div class="cdrow"><input id="mtWt" inputmode="numeric" placeholder="Weight (lbs)" style="max-width:150px"><input id="mtRate" inputmode="decimal" placeholder="Rate offer ($)" style="max-width:150px"><input id="mtCom" placeholder="Commodity (e.g. pallets, steel, produce)" style="flex:1;min-width:200px"><input id="mtMi" inputmode="numeric" placeholder="Loaded miles (optional)" style="max-width:170px"></div>
 <div class="cdrow"><div class="chips" id="mtEq"></div></div>
-<div class="cdrow"><input id="mtCgIn" list="mtCgDl" placeholder="Cargo (optional): type and pick" autocomplete="off" style="flex:1;min-width:220px"><datalist id="mtCgDl"></datalist><select id="mtDh" title="Maximum deadhead miles" style="max-width:190px"><option value="">Deadhead: any</option><option value="25">Deadhead: 25 mi</option><option value="50">Deadhead: 50 mi</option><option value="100">Deadhead: 100 mi</option><option value="150">Deadhead: 150 mi</option><option value="200">Deadhead: 200 mi</option><option value="250">Deadhead: 250 mi</option><option value="300">Deadhead: 300 mi</option><option value="500">Deadhead: 500 mi</option></select><input id="mtMin" type="number" min="0" placeholder="Min trucks" style="max-width:120px"><input id="mtMax" type="number" min="0" placeholder="Max trucks" style="max-width:120px"><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="mtSmall" style="width:16px;height:16px;padding:0"> Small fleets only (up to 20 trucks)</label><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="mtVerOnly" style="width:16px;height:16px;padding:0"> Verified box trucks only</label><button type="button" class="go" id="mtGo">Find carriers</button></div>
+<div class="cdrow"><input id="mtCgIn" list="mtCgDl" placeholder="Cargo (optional): type and pick" autocomplete="off" style="flex:1;min-width:220px"><datalist id="mtCgDl"></datalist><select id="mtDh" title="Maximum deadhead miles" style="max-width:190px"><option value="">Deadhead: any</option><option value="25">Deadhead: 25 mi</option><option value="50">Deadhead: 50 mi</option><option value="100">Deadhead: 100 mi</option><option value="150">Deadhead: 150 mi</option><option value="200">Deadhead: 200 mi</option><option value="250">Deadhead: 250 mi</option><option value="300">Deadhead: 300 mi</option><option value="500">Deadhead: 500 mi</option></select><input id="mtMin" type="number" min="0" placeholder="Min trucks" style="max-width:120px"><input id="mtMax" type="number" min="0" placeholder="Max trucks" style="max-width:120px"><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="mtSmall" style="width:16px;height:16px;padding:0"> Small fleets only (up to 20 trucks)</label><label class="small" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="mtVerOnly" style="width:16px;height:16px;padding:0"> Verified box trucks only</label><select id="mtTrl" title="Trailer type (Big Equipment)" style="max-width:200px"><option value="">Trailer: any</option><option>Dry van</option><option>Flatbed / Step deck</option><option>Reefer</option></select><button type="button" class="go" id="mtGo">Find carriers</button></div>
 <div id="mtCg" class="cdrow" style="margin-top:0"></div>
 <div class="small" id="mtMsg" style="margin:6px 0"></div>
 <div class="small" id="mtTk" style="margin:4px 0"></div><div id="mtAv"></div><div id="mtRes"></div><div id="mtMore" style="text-align:center;margin:10px 0"></div>
@@ -3848,15 +3848,20 @@ var mtSel = null;
 function mtVans() { try { return JSON.parse(localStorage.getItem('cd_vans') || '[]'); } catch (e) { return []; } }
 function mtBoxOn() { return !!$('mtEq').querySelector('input[value="Box Truck"]:checked'); }
 var mtTruck = {}, mtChecking = false;   // VIN check results: dot -> { v: 'box' | 'van' | 'unknown', info }
+function mtBigOn() { return !!$('mtEq').querySelector('input[value="Big Equipment"]:checked'); }
+function mtIsBig(c) { return c.equipment === 'Big Equipment'; }
 function mtHidden(c) {
-  if (!mtBoxOn()) return false;
-  var t = mtTruck[c.dot];
+  var t = mtTruck[c.dot], want = $('mtTrl').value;
+  if (mtBigOn() && mtIsBig(c) && want) return !(t && (t.trailers || []).indexOf(want) !== -1);
+  if (!mtBoxOn() || mtIsBig(c)) return false;
   if (mtVans().indexOf(String(c.dot)) !== -1 || (t && t.v === 'van')) return true;
   return $('mtVerOnly').checked && !(t && t.v === 'box');
 }
+function mtTick() { return '<span style="display:inline-block;width:16px;height:16px;line-height:16px;border-radius:50%;background:#15803d;color:#fff;text-align:center;font-size:11px;margin-right:5px">\u2713</span>'; }
 function mtBadge(c) {
-  if (!mtBoxOn()) return '';
-  var t = mtTruck[c.dot];
+  var t = mtTruck[c.dot], big = mtIsBig(c);
+  if (big ? !mtBigOn() : !mtBoxOn()) return '';
+  if (big && t) return (t.trailers || []).length ? '<b style="color:#15803d">' + mtTick() + esc(t.trailers.join(', ')) + ' (trailer seen on inspection)</b>' : '<b style="color:#dc2626">Big Equipment</b>';
   if (!t) return '<span class="small">Checking truck…</span>';
   return t.v === 'box' ? '<b style="color:#15803d"><span style="display:inline-block;width:16px;height:16px;line-height:16px;border-radius:50%;background:#15803d;color:#fff;text-align:center;font-size:11px;margin-right:5px">\u2713</span>Box truck verified by VIN: ' + esc(t.info) + '</b>' : '<b style="color:#dc2626">Box truck</b>';
 }
@@ -3868,11 +3873,14 @@ function mtApply() {
     el.querySelector('.mt-truck').innerHTML = mtBadge(c);
   });
   var done = mtRows.filter(function (c) { return mtTruck[c.dot]; }), n = function (v) { return done.filter(function (c) { return mtTruck[c.dot].v === v; }).length; };
-  $('mtTk').textContent = mtBoxOn() && mtRows.length ? 'Truck check: ' + done.length + ' of ' + mtRows.length + ' · ' + n('box') + ' verified box truck · ' + n('van') + ' van/pickup hidden · ' + n('unknown') + ' not verified' : '';
+  var parts = [];
+  if (mtBoxOn()) parts.push(n('box') + ' verified box truck', n('van') + ' van/pickup');
+  if (mtBigOn()) parts.push(done.filter(function (c) { return mtIsBig(c) && (mtTruck[c.dot].trailers || []).length; }).length + ' with trailer type found');
+  $('mtTk').textContent = parts.length && mtRows.length ? 'Truck check: ' + done.length + ' of ' + mtRows.length + ' · ' + parts.join(' · ') : '';
   mtBar();
 }
 function mtCheckTrucks() {
-  if (mtChecking || !mtBoxOn()) return;
+  if (mtChecking || !(mtBoxOn() || mtBigOn())) return;
   var dots = mtRows.filter(function (c) { return !mtTruck[c.dot]; }).slice(0, 25).map(function (c) { return c.dot; });
   if (!dots.length) return;
   mtChecking = true;
@@ -3881,6 +3889,7 @@ function mtCheckTrucks() {
     .catch(function (e) { mtChecking = false; $('mtTk').textContent = 'Truck check stopped (' + (e.message || e) + '). Press Find carriers to try again.'; });
 }
 $('mtVerOnly').onchange = mtApply;
+$('mtTrl').onchange = function () { mtSel = null; if ($('mtTxt')) delete $('mtTxt').dataset.edited; mtApply(); };
 function mtShown() { return mtRows.filter(function (c) { return !mtHidden(c); }); }
 function mtVan(i, btn) {
   var c = mtRows[i]; if (!c || !confirm(c.name + ' has only a cargo / sprinter van? It will be hidden from Box Truck searches.')) return;
